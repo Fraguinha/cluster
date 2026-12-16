@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "ntfy.name" . }}-tailscale-ingress
+  labels:
+    {{- include "ntfy.labels" . | nindent 4 }}
+  annotations:
+    tailscale.com/funnel: "false"
+spec:
+  ingressClassName: tailscale
+  rules:
+    - host: {{ .Values.ingressHost | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "ntfy.name" . }}
+                port:
+                  name: http
+  tls:
+    - hosts:
+        - {{ .Values.ingressHost | quote }}

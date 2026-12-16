@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/name: llm
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- if eq .Values.defaultModelMode "systemone" }}
+    app: {{ .Release.Name }}
+    {{- else }}
+    app.kubernetes.io/name: llm
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    {{- end }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

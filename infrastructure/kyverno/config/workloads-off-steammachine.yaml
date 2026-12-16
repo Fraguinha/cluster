@@ -1,0 +1,65 @@
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: workloads-off-steammachine
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: IfNeeded
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: false
+    mutateExisting:
+      enabled: false
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+        resources:
+          - pods
+  matchConditions:
+    - name: not-daemonset
+      expression: |
+        !(has(object.metadata.ownerReferences) &&
+          object.metadata.ownerReferences.exists(r, r.kind == "DaemonSet"))
+    - name: not-longhorn
+      expression: |
+        object.metadata.namespace != "longhorn-system"
+    - name: not-pinned-to-steammachine
+      expression: |
+        !(has(object.spec.nodeSelector) &&
+          "kubernetes.io/hostname" in object.spec.nodeSelector &&
+          object.spec.nodeSelector["kubernetes.io/hostname"] == "steammachine")
+    - name: missing-node-affinity
+      expression: "!has(object.spec.affinity) || !has(object.spec.affinity.nodeAffinity)"
+  variables:
+    - name: nodeAffinity
+      expression: |
+        {
+          "requiredDuringSchedulingIgnoredDuringExecution": dyn({
+            "nodeSelectorTerms": [
+              {"matchExpressions": [dyn({"key": dyn("kubernetes.io/hostname"), "operator": dyn("NotIn"), "values": dyn(["steammachine"])})]}
+            ]
+          })
+        }
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: |
+          [
+            JSONPatch{
+              op: "add",
+              path: has(object.spec.affinity) ? "/spec/affinity/nodeAffinity" : "/spec/affinity",
+              value: has(object.spec.affinity) ?
+                dyn(variables.nodeAffinity) :
+                dyn({"nodeAffinity": variables.nodeAffinity})
+            }
+          ]

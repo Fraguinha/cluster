@@ -1,0 +1,70 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: judge
+  namespace: flux-system
+spec:
+  interval: 10m
+  releaseName: judge
+  targetNamespace: llm
+  storageNamespace: llm
+  serviceAccountName: helm-llm
+  install:
+    timeout: 30m
+    remediation:
+      retries: 3
+  upgrade:
+    timeout: 30m
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: ./applications/llm/chart
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+      reconcileStrategy: ChartVersion
+  values:
+    defaultModel: d1:2b
+    defaultModelMode: systemone
+    runtimeClassName: ""
+    nodeSelector:
+      kubernetes.io/hostname: carolion
+      fraguinha.com/dedicated: llm
+    tolerations:
+      - key: fraguinha.com/dedicated
+        operator: Equal
+        value: llm
+        effect: NoSchedule
+    storage:
+      hostPath: ""
+      sizeLimit: 2Gi
+    models:
+      - alias: d1:2b
+        instance: judge
+        files:
+          - name: d1-2B-Q8_0.gguf
+            url: https://huggingface.co/LiquidAI/d1-2B-GGUF/resolve/929bede74eacc1f46df9785207e979717818c639/d1-2B-Q8_0.gguf
+            sha256: 21ae6d9eb6cbb9f5817786b95f3b08f9ea307abef91acc7726ce852c4d7fa687
+        parameters:
+          num_gpu: 0
+          num_ctx: 8192
+          num_batch: 8192
+          num_thread: 8
+    router:
+      port: 8080
+    instances:
+      - name: judge
+        port: 11436
+        server:
+          maxLoadedModels: 1
+          specType: ""
+          promptCacheMiB: 0
+          contextCheckpoints: 0
+        resources:
+          requests:
+            cpu: "2"
+            memory: 2Gi
+          limits:
+            memory: 5Gi

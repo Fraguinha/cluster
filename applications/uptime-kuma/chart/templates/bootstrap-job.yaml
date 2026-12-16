@@ -1,0 +1,76 @@
+{{- define "uptime-kuma.bootstrapPod" -}}
+metadata:
+  labels:
+    app.kubernetes.io/name: {{ include "uptime-kuma.name" . }}
+    app.kubernetes.io/component: bootstrap
+spec:
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  restartPolicy: Never
+  securityContext:
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: bootstrap
+      image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      command:
+        - node
+        - /scripts/bootstrap.cjs
+      env:
+        - name: NODE_PATH
+          value: /app/node_modules
+        - name: TZ
+          value: {{ .Values.timezone | quote }}
+        - name: UPTIME_KUMA_URL
+          value: http://{{ include "uptime-kuma.name" . }}.{{ .Release.Namespace }}.svc.cluster.local:3001
+        - name: UPTIME_KUMA_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.secretName }}
+              key: USERNAME
+        - name: UPTIME_KUMA_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.secretName }}
+              key: PASSWORD
+        - name: NTFY_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.ntfyTokenSecretName }}
+              key: TOKEN
+        - name: NTFY_SERVER_URL
+          value: {{ .Values.notification.ntfyServerUrl | quote }}
+        - name: NTFY_TOPIC
+          value: {{ .Values.notification.ntfyTopic | quote }}
+        - name: NTFY_PRIORITY
+          value: {{ .Values.notification.priority | quote }}
+        - name: NTFY_PRIORITY_DOWN
+          value: {{ .Values.notification.priorityDown | quote }}
+        - name: NOTIFICATION_NAME
+          value: {{ .Values.notification.name | quote }}
+      resources:
+        {{- toYaml .Values.bootstrap.resources | nindent 8 }}
+      volumeMounts:
+        - name: scripts
+          mountPath: /scripts
+          readOnly: true
+  volumes:
+    - name: scripts
+      configMap:
+        name: {{ include "uptime-kuma.name" . }}-scripts
+{{- end }}
+{{- $pod := include "uptime-kuma.bootstrapPod" . }}
+{{- $checksum := print (include (print $.Template.BasePath "/scripts-configmap.yaml") .) $pod | sha256sum | trunc 10 }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "uptime-kuma.name" . }}-bootstrap-{{ $checksum }}
+  labels:
+    app.kubernetes.io/name: {{ include "uptime-kuma.name" . }}
+    app.kubernetes.io/component: bootstrap
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  template:
+    {{- $pod | nindent 4 }}

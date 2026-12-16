@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: judge
+  namespace: llm
+spec:
+  podSelector:
+    matchLabels:
+      app: judge
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: shell
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: shell
+      ports:
+        - port: 8080
+          protocol: TCP

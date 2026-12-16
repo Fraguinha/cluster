@@ -1,0 +1,38 @@
+timezone: Europe/Lisbon
+
+image:
+  repository: louislam/uptime-kuma
+  tag: "2.5.13"
+  pullPolicy: IfNotPresent
+
+secretName: uptime-kuma-secrets
+ntfyTokenSecretName: ntfy-token
+
+persistence:
+  size: 2Gi
+  storageClassName: longhorn
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+ingress:
+  host: uptime-kuma.tail9a2f1c.ts.net
+
+notification:
+  name: ntfy
+  ntfyServerUrl: http://ntfy.ntfy.svc.cluster.local
+  ntfyTopic: uptime-kuma
+  priority: 3
+  priorityDown: 5
+
+bootstrap:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 256Mi

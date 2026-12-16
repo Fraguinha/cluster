@@ -1,0 +1,26 @@
+timezone: Europe/Lisbon
+
+image:
+  repository: binwiederhier/ntfy
+  tag: v2.39.0
+  pullPolicy: IfNotPresent
+
+replicas: 1
+
+listenPort: 2586
+baseUrl: https://ntfy.tail9a2f1c.ts.net
+upstreamBaseUrl: https://ntfy.sh
+ingressHost: ntfy.tail9a2f1c.ts.net
+
+secretName: ntfy-secrets
+
+persistence:
+  size: 1Gi
+  storageClassName: longhorn
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 256Mi

@@ -1,0 +1,8 @@
+default_config: {}
+homeassistant:
+  country: PT
+  currency: EUR
+  external_url: https://home-assistant.tail9a2f1c.ts.net
+  internal_url: http://home-assistant.home-assistant.svc.cluster.local:8123
+  language: en
+  unit_system: metric

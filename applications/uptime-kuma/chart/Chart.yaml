@@ -1,0 +1,6 @@
+apiVersion: v2
+name: uptime-kuma
+description: Self-hosted uptime monitoring with ntfy notifications
+type: application
+version: 0.1.1
+appVersion: "2.5.13"

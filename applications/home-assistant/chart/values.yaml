@@ -1,0 +1,42 @@
+image:
+  repository: ghcr.io/home-assistant/home-assistant
+  tag: stable
+  pullPolicy: IfNotPresent
+
+annotations: {}
+
+timezone: Europe/Lisbon
+
+hostNetwork: true
+
+nodeSelector:
+  kubernetes.io/hostname: fraguinha
+
+bluetooth:
+  enabled: true
+
+matter:
+  enabled: true
+  image:
+    repository: ghcr.io/matter-js/python-matter-server
+    tag: stable
+    pullPolicy: IfNotPresent
+  persistence:
+    size: 100Mi
+
+persistence:
+  size: 2Gi
+  storageClassName: longhorn
+
+service:
+  port: 8123
+
+ingress:
+  className: tailscale
+  host: home-assistant.tail9a2f1c.ts.net
+  annotations:
+    tailscale.com/funnel: "false"
+
+network:
+  adapters:
+    - wlan0

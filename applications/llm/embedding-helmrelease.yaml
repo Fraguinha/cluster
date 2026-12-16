@@ -1,0 +1,66 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: embedding
+  namespace: flux-system
+spec:
+  interval: 10m
+  releaseName: embedding
+  targetNamespace: llm
+  storageNamespace: llm
+  serviceAccountName: helm-llm
+  install:
+    timeout: 30m
+    remediation:
+      retries: 3
+  upgrade:
+    timeout: 30m
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: ./applications/llm/chart
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+      reconcileStrategy: ChartVersion
+  values:
+    defaultModel: embeddinggemma-2
+    defaultModelMode: embed
+    runtimeClassName: ""
+    nodeSelector:
+      kubernetes.io/hostname: carolion
+      fraguinha.com/dedicated: llm
+    tolerations:
+      - key: fraguinha.com/dedicated
+        operator: Equal
+        value: llm
+        effect: NoSchedule
+    storage:
+      hostPath: ""
+      sizeLimit: 2Gi
+    models:
+      - alias: embeddinggemma-2
+        instance: embedding
+        files:
+          - name: embeddinggemma-2-740m-q8_0.gguf
+            url: https://registry.ollama.ai/v2/library/embeddinggemma-2/blobs/sha256:111e84992a0406bacb70d11dddd8874001c783cc56b82c462ec82a2f5b8d08b1
+            sha256: 111e84992a0406bacb70d11dddd8874001c783cc56b82c462ec82a2f5b8d08b1
+          - name: mmproj-embeddinggemma-2-740m-q8_0.gguf
+            url: https://registry.ollama.ai/v2/library/embeddinggemma-2/blobs/sha256:74bf65c860d292a1eebafd7ca85b44532a2528f03017f9204fe1695916d2c66f
+            sha256: 74bf65c860d292a1eebafd7ca85b44532a2528f03017f9204fe1695916d2c66f
+        parameters:
+          num_gpu: 0
+    instances:
+      - name: embedding
+        port: 11436
+        server:
+          maxLoadedModels: 1
+          specType: ""
+        resources:
+          requests:
+            cpu: "1"
+            memory: 1Gi
+          limits:
+            memory: 3Gi
