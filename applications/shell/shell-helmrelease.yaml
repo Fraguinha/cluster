@@ -29,6 +29,13 @@ spec:
     rbac:
       create: false
       serviceAccountName: shell-admin
+    shell:
+      repoSync:
+        users:
+          fraguinha:
+            nvim: https://github.com/fraguinha/nvim.git
+            k9s: https://github.com/Fraguinha/k9s.git
+            omp: git@github.com:Fraguinha/omp.git
   postRenderers:
     - kustomize:
         patches:
