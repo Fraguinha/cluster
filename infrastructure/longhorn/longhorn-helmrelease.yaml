@@ -29,13 +29,8 @@ spec:
         kind: HelmRepository
         name: longhorn
   values:
-    defaultBackupStore:
-      backupTarget: s3://longhorn-backups@garage/
-      backupTargetCredentialSecret: longhorn-backup-s3
-      pollInterval: 300
     defaultSettings:
       createDefaultDiskLabeledNodes: true
-      autoCleanupSnapshotWhenDeleteBackup: true
       concurrentReplicaRebuildPerNodeLimit: 1
       defaultDataLocality: best-effort
       defaultReplicaCount: 2
