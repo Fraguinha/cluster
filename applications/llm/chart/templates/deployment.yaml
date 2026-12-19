@@ -1,3 +1,4 @@
+{{- if not .Values.judge }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -216,3 +217,4 @@ spec:
           emptyDir:
             sizeLimit: {{ .Values.storage.sizeLimit }}
           {{- end }}
+{{- end }}

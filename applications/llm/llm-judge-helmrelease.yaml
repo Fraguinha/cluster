@@ -1,0 +1,61 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: llm-judge
+  namespace: flux-system
+spec:
+  interval: 10m
+  releaseName: llm-judge
+  targetNamespace: llm
+  storageNamespace: llm
+  serviceAccountName: helm-llm
+  install:
+    timeout: 10m
+    remediation:
+      retries: 3
+  upgrade:
+    timeout: 10m
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: ./applications/llm/chart
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+      reconcileStrategy: ChartVersion
+  values:
+    defaultModel: d1:2b
+    runtimeClassName: ""
+    nodeSelector:
+      kubernetes.io/hostname: steammachine
+    storage:
+      hostPath: ""
+      sizeLimit: 2Gi
+    judge:
+      image: ghcr.io/ggml-org/llama.cpp@sha256:1643806f19c11bb7fbc84716d09ca3a7ee66b39b944e53d05e84e7e8d04340c6
+      model:
+        file: d1-2B-Q8_0.gguf
+        url: https://huggingface.co/LiquidAI/d1-2B-GGUF/resolve/929bede74eacc1f46df9785207e979717818c639/d1-2B-Q8_0.gguf
+        sha256: 21ae6d9eb6cbb9f5817786b95f3b08f9ea307abef91acc7726ce852c4d7fa687
+      args:
+        - --ctx-size
+        - "8192"
+        - --batch-size
+        - "8192"
+        - --ubatch-size
+        - "8192"
+        - --parallel
+        - "1"
+        - --threads
+        - "8"
+        - --threads-batch
+        - "8"
+        - --no-webui
+      resources:
+        requests:
+          cpu: "2"
+          memory: 2Gi
+        limits:
+          memory: 5Gi

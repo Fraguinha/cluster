@@ -8,8 +8,12 @@ metadata:
 spec:
   type: ClusterIP
   selector:
+    {{- if .Values.judge }}
+    app: {{ .Release.Name }}
+    {{- else }}
     app.kubernetes.io/name: llm
     app.kubernetes.io/instance: {{ .Release.Name }}
+    {{- end }}
   ports:
     - name: http
       port: 8080

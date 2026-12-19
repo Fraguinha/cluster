@@ -1,3 +1,4 @@
+{{- if not .Values.judge -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -11,3 +12,4 @@ metadata:
     app.kubernetes.io/managed-by: {{ .Release.Service }}
 data:
 {{ tpl ((.Files.Glob "files/ollama-bootstrap/*").AsConfig) . | indent 2 }}
+{{- end }}
