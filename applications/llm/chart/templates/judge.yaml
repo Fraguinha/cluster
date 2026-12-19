@@ -25,7 +25,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       initContainers:
-        - name: model-download
+        - name: download
           image: {{ $.Values.python.image | quote }}
           command:
             - python3
