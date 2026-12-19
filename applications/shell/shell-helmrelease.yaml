@@ -30,6 +30,8 @@ spec:
       create: false
       serviceAccountName: shell-admin
     shell:
+      llm:
+        baseUrl: http://llm.llm.svc.cluster.local:8080
       repoSync:
         users:
           fraguinha:
@@ -54,29 +56,8 @@ spec:
                   spec:
                     nodeSelector:
                       kubernetes.io/hostname: steammachine
-                    volumes:
-                      - name: llm-omp-config
-                        configMap:
-                          name: llm-omp-config
-                          items:
-                            - key: config.yml
-                              path: config.yml
-                            - key: index.ts
-                              path: index.ts
                     containers:
                       - name: shell
-                        env:
-                          - name: OLLAMA_BASE_URL
-                            valueFrom:
-                              configMapKeyRef:
-                                name: llm-omp-config
-                                key: ollama-base-url
-                          - name: PI_CONFIG_FILES
-                            value: /opt/shell/omp/omp.yml:/root/.omp/agent/extensions/llm/config.yml
-                        volumeMounts:
-                          - name: llm-omp-config
-                            mountPath: /root/.omp/agent/extensions/llm
-                            readOnly: true
                         securityContext:
                           appArmorProfile:
                             type: Unconfined

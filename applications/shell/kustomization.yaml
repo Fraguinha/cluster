@@ -8,4 +8,3 @@ resources:
   - shell-helmrelease.yaml
   - shell-secrets.yaml
   - shell-networkpolicy.yaml
-  - shell-llm-omp-config.yaml
