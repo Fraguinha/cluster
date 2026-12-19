@@ -48,3 +48,14 @@ spec:
       ports:
         - port: 3000
           protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: tailscale
+          podSelector:
+            matchLabels:
+              tailscale.com/parent-resource: shell-tailscale-ingress
+              tailscale.com/parent-resource-ns: shell
+      ports:
+        - port: 3000
+          protocol: TCP

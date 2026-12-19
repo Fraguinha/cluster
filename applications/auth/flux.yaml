@@ -17,3 +17,4 @@ spec:
     - name: infra-cert-manager-config
     - name: infra-kyverno-config
     - name: infra-onepassword-config
+    - name: infra-tailscale

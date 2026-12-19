@@ -19,3 +19,4 @@ spec:
     - name: infra-kyverno-config
     - name: infra-longhorn-config
     - name: infra-onepassword-config
+    - name: infra-tailscale

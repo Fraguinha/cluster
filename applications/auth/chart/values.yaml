@@ -2,8 +2,13 @@ image: node:22-alpine
 
 replicas: 1
 
-allowedDomain: fraguinha.com
+allowedDomains:
+  - fraguinha.com
+  - tail9a2f1c.ts.net
 authHost: auth.fraguinha.com
+authHosts:
+  - auth.fraguinha.com
+  - auth.tail9a2f1c.ts.net
 
 secretName: auth-secrets
 
@@ -35,3 +40,6 @@ ingress:
   host: auth.fraguinha.com
   tls:
     secretName: auth-tls
+  tailscale:
+    enabled: true
+    host: auth.tail9a2f1c.ts.net

@@ -63,11 +63,24 @@ function normalizeHost(raw) {
   return raw.split(',')[0].trim().split(':')[0].toLowerCase();
 }
 
-function isAllowedHost(hostname, allowedDomain) {
-  if (!hostname || !allowedDomain) return false;
+function parseHostList(raw) {
+  if (Array.isArray(raw)) {
+    return raw.flatMap((item) => parseHostList(item));
+  }
+  if (typeof raw !== 'string') return [];
+  return raw.split(',').map((item) => normalizeHost(item)).filter(Boolean);
+}
+
+function isAllowedHost(hostname, allowedDomains) {
+  if (!hostname || !allowedDomains) return false;
   const cleanHost = normalizeHost(hostname);
-  const cleanDomain = allowedDomain.toLowerCase();
-  return cleanHost === cleanDomain || cleanHost.endsWith('.' + cleanDomain);
+  if (!cleanHost) return false;
+  const domains = Array.isArray(allowedDomains) ? allowedDomains : [allowedDomains];
+  return domains.some((domain) => {
+    const cleanDomain = normalizeHost(domain);
+    if (!cleanDomain) return false;
+    return cleanHost === cleanDomain || cleanHost.endsWith('.' + cleanDomain);
+  });
 }
 
 function renderPortalHtml(displayName, user, apps) {
@@ -114,8 +127,15 @@ function createAuthServer(options = {}) {
   const authUsers = options.authUsers || JSON.parse(process.env.AUTH_USERS || '{}');
   const configuredUsers = options.users || JSON.parse(process.env.USERS_CONFIG || '{}');
   const apps = options.apps || JSON.parse(process.env.APPS_CONFIG || '[]');
-  const allowedDomain = options.allowedDomain ?? process.env.ALLOWED_DOMAIN ?? 'fraguinha.com';
-  const authHost = normalizeHost(options.authHost ?? process.env.AUTH_HOST ?? 'auth.fraguinha.com');
+  const rawAllowedDomains = options.allowedDomains ?? options.allowedDomain ?? process.env.ALLOWED_DOMAINS ?? process.env.ALLOWED_DOMAIN ?? 'fraguinha.com';
+  let allowedDomains = parseHostList(rawAllowedDomains);
+  if (allowedDomains.length === 0) allowedDomains = ['fraguinha.com'];
+  const rawAuthHosts = options.authHosts ?? options.authHost ?? process.env.AUTH_HOSTS ?? process.env.AUTH_HOST ?? 'auth.fraguinha.com';
+  let authHosts = parseHostList(rawAuthHosts);
+  if (authHosts.length === 0) authHosts = ['auth.fraguinha.com'];
+  const authHost = normalizeHost(options.authHost ?? process.env.AUTH_HOST ?? authHosts[0]) || authHosts[0];
+  if (!authHosts.includes(authHost)) authHosts.unshift(authHost);
+  const authHostSet = new Set(authHosts);
   const cookieSecure = options.cookieSecure ?? (process.env.COOKIE_SECURE !== 'false');
   const rateMaxFailures = options.rateMaxFailures ?? RATE_MAX_FAILURES;
   const rateWindowMs = options.rateWindowMs ?? RATE_WINDOW_MS;
@@ -123,6 +143,27 @@ function createAuthServer(options = {}) {
 
   const secret = sha256(JSON.stringify(authUsers) + '|fraguinha-host-sso-v2');
   const dummyHash = sha256('fraguinha-sso-dummy-password');
+
+  function isAuthHost(hostname) {
+    const clean = normalizeHost(hostname);
+    return Boolean(clean) && authHostSet.has(clean);
+  }
+
+  function requestAuthHost(req) {
+    const host = normalizeHost(req.headers.host || '');
+    return isAuthHost(host) ? host : authHost;
+  }
+
+  function authHostForForwardedHost(forwardedHost) {
+    if (isAuthHost(forwardedHost)) return normalizeHost(forwardedHost);
+    const clean = normalizeHost(forwardedHost);
+    const domain = allowedDomains.find((item) => clean === item || clean.endsWith('.' + item));
+    if (domain) {
+      const match = authHosts.find((item) => item === domain || item.endsWith('.' + domain));
+      if (match) return match;
+    }
+    return authHost;
+  }
 
   const aliasMap = new Map();
   const profileMap = new Map();
@@ -333,8 +374,8 @@ function createAuthServer(options = {}) {
       const parsed = new URL(raw);
       if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
       if (cookieSecure && parsed.protocol !== 'https:') return '';
-      if (!isAllowedHost(parsed.hostname, allowedDomain)) return '';
-      if (normalizeHost(parsed.hostname) === authHost && (parsed.pathname.startsWith('/login') || parsed.pathname.startsWith('/logout') || parsed.pathname.startsWith('/authorize'))) {
+      if (!isAllowedHost(parsed.hostname, allowedDomains) && !isAuthHost(parsed.hostname)) return '';
+      if (isAuthHost(parsed.hostname) && (parsed.pathname.startsWith('/login') || parsed.pathname.startsWith('/logout') || parsed.pathname.startsWith('/authorize'))) {
         return '';
       }
       return parsed.toString();
@@ -355,7 +396,7 @@ function createAuthServer(options = {}) {
       return rd || '/';
     }
     const parsed = new URL(rd);
-    if (normalizeHost(parsed.hostname) === authHost) {
+    if (isAuthHost(parsed.hostname)) {
       return parsed.toString();
     }
     const code = issueExchangeCode(profile.user, parsed.toString());
@@ -367,7 +408,7 @@ function createAuthServer(options = {}) {
     const host = normalizeHost(req.headers['x-forwarded-host'] || req.headers.host || '');
     const uri = String(req.headers['x-forwarded-uri'] || '/');
     const safePath = /^\/(?![/\\])/.test(uri) ? uri : '/';
-    if (!host || !isAllowedHost(host, allowedDomain)) return '';
+    if (!host || !isAllowedHost(host, allowedDomains)) return '';
     return `${proto}://${host}${safePath}`;
   }
 
@@ -398,8 +439,9 @@ function createAuthServer(options = {}) {
       const forwardedHost = normalizeHost(req.headers['x-forwarded-host'] || req.headers.host || '');
       const forwardedUri = String(req.headers['x-forwarded-uri'] || '/');
       const [fwdPath, fwdSearch = ''] = forwardedUri.split('?');
+      const authBase = `${proto}://${authHostForForwardedHost(forwardedHost)}`;
 
-      if (fwdPath === '/_auth/callback' && forwardedHost && isAllowedHost(forwardedHost, allowedDomain)) {
+      if (fwdPath === '/_auth/callback' && forwardedHost && isAllowedHost(forwardedHost, allowedDomains)) {
         const code = new URLSearchParams(fwdSearch).get('code') || '';
         const exchanged = consumeExchangeCode(code, forwardedHost);
         if (exchanged) {
@@ -412,19 +454,19 @@ function createAuthServer(options = {}) {
           return res.end();
         }
         res.writeHead(302, {
-          Location: `${proto}://${authHost}/login` + loginQuery(`${proto}://${forwardedHost}/`, false),
+          Location: `${authBase}/login` + loginQuery(`${proto}://${forwardedHost}/`, false),
           'Cache-Control': 'no-store'
         });
         return res.end();
       }
 
-      if (fwdPath === '/_auth/logout' && forwardedHost && isAllowedHost(forwardedHost, allowedDomain)) {
+      if (fwdPath === '/_auth/logout' && forwardedHost && isAllowedHost(forwardedHost, allowedDomains)) {
         const current = validateSessionCookie(req, APP_COOKIE, forwardedHost);
         if (current) {
           revokedBefore.set(current.user, Date.now());
         }
         res.writeHead(302, {
-          Location: `${proto}://${authHost}/logout` + loginQuery(`${proto}://${forwardedHost}/`, false),
+          Location: `${authBase}/logout` + loginQuery(`${proto}://${forwardedHost}/`, false),
           'Cache-Control': 'no-store',
           'Set-Cookie': hostCookieHeader(APP_COOKIE, '', 0)
         });
@@ -440,7 +482,6 @@ function createAuthServer(options = {}) {
         return res.end();
       }
 
-      const authBase = `${proto}://${authHost}`;
       if (isApiOrUpgrade(req)) {
         res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
         return res.end(JSON.stringify({ error: 'unauthorized', loginUrl: `${authBase}/login` }));
@@ -455,7 +496,7 @@ function createAuthServer(options = {}) {
 
     if (pathname === '/authorize' && (req.method === 'GET' || req.method === 'HEAD')) {
       const rd = safeRedirect(searchParams.get('rd') || '');
-      const profile = validateSessionCookie(req, SSO_COOKIE, authHost);
+      const profile = validateSessionCookie(req, SSO_COOKIE, requestAuthHost(req));
       if (profile) {
         const target = buildCallbackRedirect(profile, rd);
         res.writeHead(302, { Location: target, 'Cache-Control': 'no-store' });
@@ -469,7 +510,7 @@ function createAuthServer(options = {}) {
     }
 
     if (pathname === '/whoami') {
-      const profile = validateSessionCookie(req, SSO_COOKIE, authHost);
+      const profile = validateSessionCookie(req, SSO_COOKIE, requestAuthHost(req));
       if (!profile) {
         res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
         return res.end(JSON.stringify({ error: 'unauthorized' }));
@@ -520,7 +561,7 @@ function createAuthServer(options = {}) {
       const profile = verifyCredentials(username, password);
       if (profile) {
         clearFailures(ip, cleanUser);
-        const ssoToken = issueSessionToken(profile.user, authHost);
+        const ssoToken = issueSessionToken(profile.user, requestAuthHost(req));
         const location = buildCallbackRedirect(profile, rd);
         res.writeHead(302, {
           Location: location,
@@ -540,7 +581,7 @@ function createAuthServer(options = {}) {
 
     if (pathname === '/login' && (req.method === 'GET' || req.method === 'HEAD')) {
       const rd = safeRedirect(searchParams.get('rd') || '');
-      const profile = validateSessionCookie(req, SSO_COOKIE, authHost);
+      const profile = validateSessionCookie(req, SSO_COOKIE, requestAuthHost(req));
       if (profile && rd) {
         res.writeHead(302, { Location: buildCallbackRedirect(profile, rd), 'Cache-Control': 'no-store' });
         return res.end();
@@ -551,7 +592,7 @@ function createAuthServer(options = {}) {
 
     if (pathname === '/logout') {
       const rd = safeRedirect(searchParams.get('rd') || '');
-      const profile = validateSessionCookie(req, SSO_COOKIE, authHost);
+      const profile = validateSessionCookie(req, SSO_COOKIE, requestAuthHost(req));
       if (profile) {
         revokedBefore.set(profile.user, Date.now());
       }
@@ -564,7 +605,7 @@ function createAuthServer(options = {}) {
     }
 
     if (pathname === '/' && (req.method === 'GET' || req.method === 'HEAD')) {
-      const profile = validateSessionCookie(req, SSO_COOKIE, authHost);
+      const profile = validateSessionCookie(req, SSO_COOKIE, requestAuthHost(req));
       if (!profile) {
         res.writeHead(302, { Location: '/login', 'Cache-Control': 'no-store' });
         return res.end();

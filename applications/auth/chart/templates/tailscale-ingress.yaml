@@ -1,0 +1,26 @@
+{{- if and .Values.ingress.tailscale .Values.ingress.tailscale.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "auth.name" . }}-tailscale-ingress
+  labels:
+    {{- include "auth.labels" . | nindent 4 }}
+  annotations:
+    tailscale.com/funnel: "false"
+spec:
+  ingressClassName: tailscale
+  rules:
+    - host: {{ .Values.ingress.tailscale.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "auth.name" . }}
+                port:
+                  number: 3000
+  tls:
+    - hosts:
+        - {{ .Values.ingress.tailscale.host | quote }}
+{{- end }}
