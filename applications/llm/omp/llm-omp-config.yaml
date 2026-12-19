@@ -1,28 +1,31 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: shell-judge-omp
+  name: llm-omp-config
   namespace: shell
 data:
+  ollama-base-url: http://llm.llm.svc.cluster.local:8080
   config.yml: |
     modelRoles:
-      judge: "shell-judge/d1:2b"
+      judge: "llm-judge/d1:2b"
     modelPresets:
       DeepSeek:
         modelRoles:
-          judge: "shell-judge/d1:2b"
+          judge: "llm-judge/d1:2b"
       local:
         modelRoles:
-          judge: "shell-judge/d1:2b"
+          judge: "llm-judge/d1:2b"
     mnemopi:
+      embeddingApiUrl: http://llm.llm.svc.cluster.local:8080/v1
+      embeddingModel: embeddinggemma-2
       autoRecall: true
       recallRelevance: auto
   index.ts: |
     import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 
     export default function (pi: ExtensionAPI) {
-      pi.registerProvider("shell-judge", {
-        baseUrl: "http://shell-judge.shell.svc.cluster.local:8080",
+      pi.registerProvider("llm-judge", {
+        baseUrl: "http://llm-judge.llm.svc.cluster.local:8080",
         api: "typesafe",
         apiKey: "N/A",
         models: [{

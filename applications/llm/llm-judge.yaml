@@ -1,19 +1,19 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: shell-judge
-  namespace: shell
+  name: llm-judge
+  namespace: llm
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      app: shell-judge
+      app: llm-judge
   template:
     metadata:
       labels:
-        app: shell-judge
+        app: llm-judge
     spec:
       automountServiceAccountToken: false
       nodeSelector:
@@ -102,11 +102,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: shell-judge
-  namespace: shell
+  name: llm-judge
+  namespace: llm
 spec:
   selector:
-    app: shell-judge
+    app: llm-judge
   ports:
     - name: http
       port: 8080
@@ -115,17 +115,20 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: shell-judge
-  namespace: shell
+  name: llm-judge
+  namespace: llm
 spec:
   podSelector:
     matchLabels:
-      app: shell-judge
+      app: llm-judge
   policyTypes:
     - Ingress
   ingress:
     - from:
-        - podSelector:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: shell
+          podSelector:
             matchLabels:
               app.kubernetes.io/component: shell
       ports:

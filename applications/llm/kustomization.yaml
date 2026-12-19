@@ -5,3 +5,4 @@ resources:
   - helm-reconciler.yaml
   - llm-helmrelease.yaml
   - llm-networkpolicy.yaml
+  - llm-judge.yaml

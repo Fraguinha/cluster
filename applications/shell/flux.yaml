@@ -15,6 +15,7 @@ spec:
     name: flux-system
   dependsOn:
     - name: app-auth
+    - name: app-llm
     - name: infra-cert-manager-config
     - name: infra-kyverno-config
     - name: infra-longhorn-config
