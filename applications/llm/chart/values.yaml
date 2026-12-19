@@ -18,7 +18,7 @@ models:
       - name: mmproj-BF16.gguf
         url: https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF/resolve/cd4a6a66a2fa23be677e1fca1a415361aa894ecb/unsloth/mmproj-BF16.gguf
         sha256: db3ccef727493272bd338ca87a3e186caaf5fe442118de1c561f7e07ac15a70e
-    instance: qwen-35b
+    instance: qwen-4
     renderer: qwen4
     parser: qwen4
     parameters:
@@ -59,7 +59,7 @@ storage:
   hostPath: /var/lib/llm/ollama
 
 instances:
-  - name: qwen-35b
+  - name: qwen-4
     port: 11436
     resources:
       requests:
