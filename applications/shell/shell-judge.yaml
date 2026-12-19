@@ -1,0 +1,133 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shell-judge
+  namespace: shell
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: shell-judge
+  template:
+    metadata:
+      labels:
+        app: shell-judge
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/hostname: steammachine
+      initContainers:
+        - name: download
+          image: python:3.15.2-alpine3.24
+          command:
+            - python3
+            - -c
+            - |
+              import hashlib
+              from pathlib import Path
+              from urllib.request import urlopen
+
+              path = Path("/models/d1-2B-Q8_0.gguf")
+              partial = path.with_suffix(".part")
+              url = "https://huggingface.co/LiquidAI/d1-2B-GGUF/resolve/929bede74eacc1f46df9785207e979717818c639/d1-2B-Q8_0.gguf"
+              digest = hashlib.sha256()
+              with urlopen(url, timeout=60) as source, partial.open("wb") as target:
+                  while chunk := source.read(1024 * 1024):
+                      digest.update(chunk)
+                      target.write(chunk)
+              if digest.hexdigest() != "21ae6d9eb6cbb9f5817786b95f3b08f9ea307abef91acc7726ce852c4d7fa687":
+                  raise ValueError("D1 model checksum mismatch")
+              partial.replace(path)
+          resources:
+            requests:
+              cpu: 100m
+              memory: 32Mi
+              ephemeral-storage: 2Gi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: weights
+              mountPath: /models
+      containers:
+        - name: judge
+          image: ghcr.io/ggml-org/llama.cpp@sha256:1643806f19c11bb7fbc84716d09ca3a7ee66b39b944e53d05e84e7e8d04340c6
+          args:
+            - --model
+            - /models/d1-2B-Q8_0.gguf
+            - --alias
+            - d1:2b
+            - --ctx-size
+            - "8192"
+            - --batch-size
+            - "8192"
+            - --ubatch-size
+            - "8192"
+            - --parallel
+            - "1"
+            - --threads
+            - "8"
+            - --threads-batch
+            - "8"
+            - --no-webui
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            failureThreshold: 30
+            periodSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          resources:
+            requests:
+              cpu: "2"
+              memory: 2Gi
+            limits:
+              memory: 5Gi
+          volumeMounts:
+            - name: weights
+              mountPath: /models
+              readOnly: true
+      volumes:
+        - name: weights
+          emptyDir:
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shell-judge
+  namespace: shell
+spec:
+  selector:
+    app: shell-judge
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: shell-judge
+  namespace: shell
+spec:
+  podSelector:
+    matchLabels:
+      app: shell-judge
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: shell
+      ports:
+        - port: 8080
+          protocol: TCP

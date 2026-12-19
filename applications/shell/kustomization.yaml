@@ -6,5 +6,7 @@ resources:
   - shell-rbac.yaml
   - shell-git.yaml
   - shell-helmrelease.yaml
+  - shell-judge.yaml
+  - shell-judge-omp.yaml
   - shell-secrets.yaml
   - shell-networkpolicy.yaml

@@ -50,8 +50,19 @@ spec:
                   spec:
                     nodeSelector:
                       kubernetes.io/hostname: steammachine
+                    volumes:
+                      - name: judge-omp
+                        configMap:
+                          name: shell-judge-omp
                     containers:
                       - name: shell
+                        env:
+                          - name: PI_CONFIG_FILES
+                            value: /opt/shell/omp/omp.yml:/root/.omp/agent/extensions/shell-judge/config.yml
+                        volumeMounts:
+                          - name: judge-omp
+                            mountPath: /root/.omp/agent/extensions/shell-judge
+                            readOnly: true
                         securityContext:
                           appArmorProfile:
                             type: Unconfined
