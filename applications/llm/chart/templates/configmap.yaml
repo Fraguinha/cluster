@@ -10,8 +10,4 @@ metadata:
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/managed-by: {{ .Release.Service }}
 data:
-{{- if .Values.judge }}
-{{ (.Files.Glob "files/ollama-bootstrap/download.py").AsConfig | indent 2 }}
-{{- else }}
 {{ tpl ((.Files.Glob "files/ollama-bootstrap/*").AsConfig) . | indent 2 }}
-{{- end }}

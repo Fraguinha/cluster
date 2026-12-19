@@ -8,7 +8,7 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    {{- if .Values.judge }}
+    {{- if eq .Values.defaultModelMode "systemone" }}
     app: {{ .Release.Name }}
     {{- else }}
     app.kubernetes.io/name: llm

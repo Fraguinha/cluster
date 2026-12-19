@@ -27,6 +27,7 @@ spec:
       reconcileStrategy: ChartVersion
   values:
     defaultModel: d1:2b
+    defaultModelMode: systemone
     runtimeClassName: ""
     nodeSelector:
       kubernetes.io/hostname: steammachine
@@ -35,29 +36,29 @@ spec:
       sizeLimit: 2Gi
     models:
       - alias: d1:2b
+        instance: judge
         files:
           - name: d1-2B-Q8_0.gguf
             url: https://huggingface.co/LiquidAI/d1-2B-GGUF/resolve/929bede74eacc1f46df9785207e979717818c639/d1-2B-Q8_0.gguf
             sha256: 21ae6d9eb6cbb9f5817786b95f3b08f9ea307abef91acc7726ce852c4d7fa687
-    judge:
-      image: ghcr.io/ggml-org/llama.cpp@sha256:1643806f19c11bb7fbc84716d09ca3a7ee66b39b944e53d05e84e7e8d04340c6
-      args:
-        - --ctx-size
-        - "8192"
-        - --batch-size
-        - "8192"
-        - --ubatch-size
-        - "8192"
-        - --parallel
-        - "1"
-        - --threads
-        - "8"
-        - --threads-batch
-        - "8"
-        - --no-webui
-      resources:
-        requests:
-          cpu: "2"
-          memory: 2Gi
-        limits:
-          memory: 5Gi
+        parameters:
+          num_gpu: 0
+          num_ctx: 8192
+          num_batch: 8192
+          num_thread: 8
+    router:
+      port: 8080
+    instances:
+      - name: judge
+        port: 11436
+        server:
+          maxLoadedModels: 1
+          specType: ""
+          promptCacheMiB: 0
+          contextCheckpoints: 0
+        resources:
+          requests:
+            cpu: "2"
+            memory: 2Gi
+          limits:
+            memory: 5Gi

@@ -7,7 +7,7 @@ import sys
 import time
 
 MODELS = json.loads({{ .Values.models | toJson | toJson }})
-DEFAULT = {{ printf "%s:latest" .Values.defaultModel | toJson }}
+DEFAULT = {{ include "llm.tag" .Values.defaultModel | toJson }}
 EMBEDDING = {{ eq .Values.defaultModelMode "embed" | ternary "True" "False" }}
 TEMPLATE = "{{ "{{ .Prompt }}" }}"
 READY = "/tmp/llm-ready"
@@ -30,7 +30,11 @@ def remove(path):
 
 
 def tag(model):
+{{- if eq .Values.defaultModelMode "systemone" }}
+    return model["alias"]
+{{- else }}
     return f"{model['alias']}:latest"
+{{- end }}
 
 
 def shas(entries):
@@ -54,7 +58,7 @@ def directives(model):
 
 
 def request(method, path, body=None, headers=None):
-    connection = http.client.HTTPConnection("127.0.0.1", 11434, blocksize=CHUNK)
+    connection = http.client.HTTPConnection("127.0.0.1", {{ .Values.router.port }}, blocksize=CHUNK)
     try:
         connection.request(method, path, body, headers or {})
         response = connection.getresponse()
@@ -139,6 +143,16 @@ def offloaded(size_vram):
 
 
 def warm():
+{{- if eq .Values.defaultModelMode "systemone" }}
+    status, response = post("/v1/systemone", {
+        "model": DEFAULT,
+        "state": "The sky is blue.",
+        "questions": {"check": {"instructions": "Is the sky blue?", "type": "choice",
+                                "criteria": {"yes": "The sky is blue", "no": "The sky is not blue"}}},
+    })
+    if status != 200 or json.loads(response).get("answers", {}).get("check", {}).get("choice") != "yes":
+        sys.exit(f"{DEFAULT} warmup failed: HTTP {status} {response.decode(errors='replace')}")
+{{- else }}
     if EMBEDDING:
         status, response = post("/api/embed", {"model": DEFAULT, "input": "warmup", "keep_alive": -1})
     else:
@@ -157,6 +171,7 @@ def warm():
     print(f"{DEFAULT} loaded: size={size} size_vram={size_vram}", flush=True)
     if not EMBEDDING and not offloaded(size_vram):
         sys.exit(f"{DEFAULT} loaded without GPU offload")
+{{- end }}
 
 
 def bootstrap(models_dir):
@@ -182,8 +197,10 @@ def watch():
             loaded = running()
         except UNAVAILABLE:
             continue
+{{- if ne .Values.defaultModelMode "systemone" }}
         if not EMBEDDING and DEFAULT in loaded and not offloaded(loaded[DEFAULT][1]):
             sys.exit(f"{DEFAULT} is loaded without GPU offload")
+{{- end }}
         if loaded:
             idle_since = None
             continue
