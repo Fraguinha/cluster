@@ -7,5 +7,4 @@ resources:
   - shell-git.yaml
   - shell-helmrelease.yaml
   - shell-secrets.yaml
-  - shell-tailscale.yaml
   - shell-networkpolicy.yaml
