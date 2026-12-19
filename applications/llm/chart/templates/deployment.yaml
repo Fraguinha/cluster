@@ -1,4 +1,3 @@
-{{- if not .Values.judge }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -13,13 +12,20 @@ spec:
     type: Recreate
   selector:
     matchLabels:
+      {{- if .Values.judge }}
+      app: {{ .Release.Name }}
+      {{- else }}
       app.kubernetes.io/name: llm
       app.kubernetes.io/instance: {{ .Release.Name }}
+      {{- end }}
   template:
     metadata:
       labels:
         app.kubernetes.io/name: llm
         app.kubernetes.io/instance: {{ .Release.Name }}
+        {{- if .Values.judge }}
+        app: {{ .Release.Name }}
+        {{- end }}
       annotations:
         checksum/bootstrap: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
@@ -36,7 +42,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       initContainers:
-        - name: model-download
+        - name: {{ ternary "download" "model-download" (not (empty .Values.judge)) }}
           image: {{ .Values.python.image | quote }}
           imagePullPolicy: IfNotPresent
           securityContext:
@@ -51,6 +57,9 @@ spec:
             requests:
               cpu: 100m
               memory: 64Mi
+              {{- if .Values.judge }}
+              ephemeral-storage: {{ .Values.storage.sizeLimit }}
+              {{- end }}
             limits:
               memory: 256Mi
           volumeMounts:
@@ -59,6 +68,7 @@ spec:
               readOnly: true
             - name: ollama
               mountPath: /root/.ollama
+        {{- if not .Values.judge }}
         - name: model-bootstrap
           image: {{ .Values.python.image | quote }}
           imagePullPolicy: IfNotPresent
@@ -91,7 +101,39 @@ spec:
               readOnly: true
             - name: ollama
               mountPath: /root/.ollama
+        {{- end }}
       containers:
+        {{- with .Values.judge }}
+        {{- $model := index $.Values.models 0 }}
+        {{- $file := index $model.files 0 }}
+        - name: judge
+          image: {{ .image | quote }}
+          args:
+            - --model
+            - {{ printf "/models/import/%s.gguf" $file.sha256 | quote }}
+            - --alias
+            - {{ $.Values.defaultModel | quote }}
+            {{- toYaml .args | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            failureThreshold: 30
+            periodSeconds: 2
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+          volumeMounts:
+            - name: ollama
+              mountPath: /models
+              readOnly: true
+        {{- else }}
         - name: router
           image: {{ .Values.python.image | quote }}
           imagePullPolicy: IfNotPresent
@@ -204,6 +246,7 @@ spec:
             - name: ollama
               mountPath: /root/.ollama
         {{- end }}
+        {{- end }}
       volumes:
         - name: bootstrap
           configMap:
@@ -217,4 +260,3 @@ spec:
           emptyDir:
             sizeLimit: {{ .Values.storage.sizeLimit }}
           {{- end }}
-{{- end }}

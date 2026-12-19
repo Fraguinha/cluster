@@ -33,12 +33,14 @@ spec:
     storage:
       hostPath: ""
       sizeLimit: 2Gi
+    models:
+      - alias: d1:2b
+        files:
+          - name: d1-2B-Q8_0.gguf
+            url: https://huggingface.co/LiquidAI/d1-2B-GGUF/resolve/929bede74eacc1f46df9785207e979717818c639/d1-2B-Q8_0.gguf
+            sha256: 21ae6d9eb6cbb9f5817786b95f3b08f9ea307abef91acc7726ce852c4d7fa687
     judge:
       image: ghcr.io/ggml-org/llama.cpp@sha256:1643806f19c11bb7fbc84716d09ca3a7ee66b39b944e53d05e84e7e8d04340c6
-      model:
-        file: d1-2B-Q8_0.gguf
-        url: https://huggingface.co/LiquidAI/d1-2B-GGUF/resolve/929bede74eacc1f46df9785207e979717818c639/d1-2B-Q8_0.gguf
-        sha256: 21ae6d9eb6cbb9f5817786b95f3b08f9ea307abef91acc7726ce852c4d7fa687
       args:
         - --ctx-size
         - "8192"
