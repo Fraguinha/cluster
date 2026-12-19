@@ -38,4 +38,18 @@ data:
           maxTokens: 1,
         }],
       });
+      pi.registerProvider("llm-embedding", {
+        baseUrl: "http://llm-embedding.llm.svc.cluster.local:8080/v1",
+        api: "openai-embeddings",
+        apiKey: "N/A",
+        models: [{
+          id: "embeddinggemma-2:latest",
+          name: "EmbeddingGemma 2",
+          kind: "embedding",
+          input: ["text"],
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+          contextWindow: 4096,
+          maxTokens: null,
+        }],
+      });
     }
