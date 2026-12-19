@@ -8,6 +8,7 @@ import time
 
 MODELS = json.loads({{ .Values.models | toJson | toJson }})
 DEFAULT = {{ printf "%s:latest" .Values.defaultModel | toJson }}
+EMBEDDING = {{ eq .Values.defaultModelMode "embed" | ternary "True" "False" }}
 TEMPLATE = "{{ "{{ .Prompt }}" }}"
 READY = "/tmp/llm-ready"
 WARM = "/tmp/llm-warm"
@@ -138,10 +139,13 @@ def offloaded(size_vram):
 
 
 def warm():
-    response = post("/api/generate", {"model": DEFAULT, "keep_alive": -1, "stream": False})[1]
+    if EMBEDDING:
+        status, response = post("/api/embed", {"model": DEFAULT, "input": "warmup", "keep_alive": -1})
+    else:
+        status, response = post("/api/generate", {"model": DEFAULT, "keep_alive": -1, "stream": False})
     with open(WARM, "wb") as f:
         f.write(response)
-    if b'"done":true' not in response:
+    if status != 200 or not json.loads(response).get("embeddings" if EMBEDDING else "done"):
         sys.stderr.buffer.write(response)
         sys.stderr.flush()
         sys.exit(1)
@@ -151,7 +155,7 @@ def warm():
         return
     size, size_vram = loaded[DEFAULT]
     print(f"{DEFAULT} loaded: size={size} size_vram={size_vram}", flush=True)
-    if not offloaded(size_vram):
+    if not EMBEDDING and not offloaded(size_vram):
         sys.exit(f"{DEFAULT} loaded without GPU offload")
 
 
@@ -178,7 +182,7 @@ def watch():
             loaded = running()
         except UNAVAILABLE:
             continue
-        if DEFAULT in loaded and not offloaded(loaded[DEFAULT][1]):
+        if not EMBEDDING and DEFAULT in loaded and not offloaded(loaded[DEFAULT][1]):
             sys.exit(f"{DEFAULT} is loaded without GPU offload")
         if loaded:
             idle_since = None

@@ -16,7 +16,7 @@ data:
         modelRoles:
           judge: "llm-judge/d1:2b"
     mnemopi:
-      embeddingApiUrl: http://llm.llm.svc.cluster.local:8080/v1
+      embeddingApiUrl: http://llm-embedding.llm.svc.cluster.local:8080/v1
       embeddingModel: embeddinggemma-2
       autoRecall: true
       recallRelevance: auto

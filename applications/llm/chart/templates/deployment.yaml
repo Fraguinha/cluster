@@ -23,7 +23,9 @@ spec:
         checksum/bootstrap: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
       automountServiceAccountToken: false
-      runtimeClassName: {{ .Values.runtimeClassName }}
+      {{- with .Values.runtimeClassName }}
+      runtimeClassName: {{ . }}
+      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -206,6 +208,11 @@ spec:
           configMap:
             name: {{ .Release.Name }}-ollama-bootstrap
         - name: ollama
+          {{- with .Values.storage.hostPath }}
           hostPath:
-            path: {{ .Values.storage.hostPath }}
+            path: {{ . }}
             type: Directory
+          {{- else }}
+          emptyDir:
+            sizeLimit: {{ .Values.storage.sizeLimit }}
+          {{- end }}
