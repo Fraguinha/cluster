@@ -5,7 +5,4 @@ metadata:
   labels:
     {{- include "auth.labels" . | nindent 4 }}
 data:
-  login.html: |
-{{ .Files.Get "files/login.html" | indent 4 }}
-  server.js: |
-{{ .Files.Get "files/server.js" | indent 4 }}
+{{ (.Files.Glob "files/auth/*").AsConfig | indent 2 }}

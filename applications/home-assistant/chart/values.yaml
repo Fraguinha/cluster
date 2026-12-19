@@ -40,13 +40,3 @@ ingress:
 network:
   adapters:
     - wlan0
-
-configuration:
-  default_config: {}
-  homeassistant:
-    external_url: https://home-assistant.tail9a2f1c.ts.net
-    internal_url: http://home-assistant.home-assistant.svc.cluster.local:8123
-    unit_system: metric
-    currency: EUR
-    country: PT
-    language: en

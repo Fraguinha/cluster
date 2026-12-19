@@ -2,6 +2,10 @@
 {{ .Chart.Name }}
 {{- end }}
 
+{{- define "chart.configarrMedia" -}}
+{{- tpl (index ($.Files.Glob "files/configarr/media.yml") "files/configarr/media.yml" | toString) . | trimSuffix "\n" -}}
+{{- end }}
+
 {{- define "chart.labels" -}}
 app.kubernetes.io/name: {{ .name }}
 app.kubernetes.io/instance: {{ .root.Release.Name }}

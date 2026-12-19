@@ -5,5 +5,4 @@ metadata:
   labels:
     {{- include "chart.labels" . | nindent 4 }}
 data:
-  configuration.yaml: |
-    {{- toYaml .Values.configuration | nindent 4 }}
+{{ (.Files.Glob "files/config/*").AsConfig | indent 2 }}

@@ -19,6 +19,7 @@ spec:
     metadata:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/scripts: {{ include (print $.Template.BasePath "/scripts-configmap.yaml") . | sha256sum }}
       labels:
         {{- include "chart.selectorLabels" . | nindent 8 }}
     spec:
@@ -28,28 +29,23 @@ spec:
         {{- if .Values.network.adapters }}
         - name: configure-network
           image: busybox:latest
-          command:
-            - sh
-            - -c
-            - |
-              NETWORK_FILE="/config/.storage/core.network"
-              if [ ! -f "$NETWORK_FILE" ]; then
-                mkdir -p /config/.storage
-                echo '{"version":1,"minor_version":1,"key":"core.network","data":{"configured_adapters":{{ .Values.network.adapters | toJson }}}}' > "$NETWORK_FILE"
-              fi
+          command: ["/bin/sh", "/run/scripts/configure-network.sh"]
           volumeMounts:
             - name: config
               mountPath: /config
+            - name: scripts
+              mountPath: /run/scripts
+              readOnly: true
         {{- end }}
         {{- if .Values.bluetooth.enabled }}
         - name: enable-bluetooth
           image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command:
-            - sh
-            - -c
-            - |
-              hciconfig hci0 up || true
+          command: ["/bin/sh", "/run/scripts/enable-bluetooth.sh"]
+          volumeMounts:
+            - name: scripts
+              mountPath: /run/scripts
+              readOnly: true
           securityContext:
             capabilities:
               add:
@@ -142,6 +138,9 @@ spec:
         - name: config-file
           configMap:
             name: {{ include "chart.name" . }}-config
+        - name: scripts
+          configMap:
+            name: {{ include "chart.name" . }}-scripts
         - name: dbus
           hostPath:
             path: /run/dbus
