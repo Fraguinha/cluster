@@ -24,10 +24,12 @@ spec:
           env:
             - name: PORT
               value: "3000"
-            - name: ALLOWED_DOMAIN
-              value: {{ .Values.allowedDomain | quote }}
+            - name: ALLOWED_DOMAINS
+              value: {{ join "," .Values.allowedDomains | quote }}
             - name: AUTH_HOST
               value: {{ .Values.authHost | quote }}
+            - name: AUTH_HOSTS
+              value: {{ join "," .Values.authHosts | quote }}
             - name: USERS_CONFIG
               value: {{ .Values.users | toJson | quote }}
             - name: APPS_CONFIG
