@@ -3,6 +3,8 @@ kind: Cluster
 metadata:
   name: postgres
   namespace: cnpg-system
+  annotations:
+    cnpg.io/skipEmptyWalArchiveCheck: enabled
 spec:
   instances: 3
 
@@ -55,7 +57,7 @@ spec:
                   - livinvicta
 
   storage:
-    size: 10Gi
+    size: 32Gi
     storageClass: longhorn-local
 
   resources:
