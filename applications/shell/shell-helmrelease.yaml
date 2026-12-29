@@ -1,0 +1,101 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: shell
+  namespace: flux-system
+spec:
+  interval: 10m
+  releaseName: shell
+  targetNamespace: shell
+  storageNamespace: shell
+  serviceAccountName: helm-shell
+  install:
+    remediation:
+      retries: 3
+    timeout: 30m
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+    timeout: 30m
+  chart:
+    spec:
+      chart: ./chart
+      sourceRef:
+        kind: GitRepository
+        name: shell-git
+      reconcileStrategy: Revision
+  values:
+    rbac:
+      create: false
+      serviceAccountName: shell-admin
+    users:
+      - name: fraguinha
+        gitName: fraguinha
+        gitEmail: joao@fraguinha.com
+        sshKey: id_ed25519
+        parsersMaxJobs: 1
+        ternPort: 8376
+        repos:
+          nvim: https://github.com/Fraguinha/nvim.git
+          k9s: https://github.com/Fraguinha/k9s.git
+          omp: git@github.com:Fraguinha/omp.git
+        extraSecrets:
+          - name: MOLLIE_API_OAUTH_ORG_TOKEN
+            key: MOLLIE_API_OAUTH_ORG_TOKEN
+            optional: true
+      - name: carolion
+        secretPrefix: carolina
+        authKey: carolion
+        gitName: carolion
+        gitEmail: carolsilva.acfs@gmail.com
+        sshKey: id_rsa
+        parsersMaxJobs: 1
+        ternPort: 8377
+    shell:
+      resources:
+        limits:
+          memory: 2Gi
+      dind:
+        resources:
+          limits:
+            memory: 2Gi
+      storage:
+        size: 32Gi
+        storageClassName: longhorn
+        labels:
+          recurring-job.longhorn.io/source: enabled
+          recurring-job.longhorn.io/filesystem-trim: enabled
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/component: shell
+                topologyKey: kubernetes.io/hostname
+      securityContext:
+        appArmorProfile:
+          type: Unconfined
+      llm:
+        baseUrl: http://llm.llm.svc.cluster.local:8080
+    sso:
+      enabled: true
+      verifyUrl: http://authelia.authelia.svc.cluster.local:9091/api/authz/forward-auth
+      publicUrl: https://auth.${CLUSTER_DOMAIN}
+      tailscalePublicUrl: https://auth.${TAILNET_DOMAIN}
+    ingress:
+      className: traefik
+      clusterIssuer: letsencrypt
+      host: shell.${CLUSTER_DOMAIN}
+      tls:
+        secretName: shell-tls
+      tailscale:
+        enabled: true
+        host: shell.${TAILNET_DOMAIN}
+    tern:
+      tailscale:
+        enabled: false
+      public:
+        enabled: true

@@ -1,0 +1,10 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-tailscale-config
+  namespace: flux-system
+spec:
+  timeout: 10m
+  path: ./infrastructure/tailscale/config
+  dependsOn:
+    - name: infra-tailscale

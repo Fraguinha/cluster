@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - default-ingress-annotations.yaml
+  - default-job-ttl.yaml
+  - default-pod-security.yaml
+  - default-resource-limits.yaml
+  - default-timezone.yaml
+  - default-topology-spread.yaml
+  - disallow-unpinned-images.yaml
+  - longhorn-off-dedicated-nodes.yaml
+  - primary-nodes-only.yaml
+  - restrict-privileged-and-hostnetwork.yaml
+  - runner-build-resources.yaml

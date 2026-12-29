@@ -1,0 +1,102 @@
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: longhorn-off-dedicated-nodes
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: IfNeeded
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: false
+    mutateExisting:
+      enabled: false
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: longhorn-system
+    objectSelector:
+      matchExpressions:
+        - key: app
+          operator: In
+          values:
+            - csi-attacher
+            - csi-provisioner
+            - csi-resizer
+            - csi-snapshotter
+            - longhorn-driver-deployer
+            - longhorn-global-manager
+            - longhorn-ui
+    resourceRules:
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+        resources:
+          - pods
+  matchConditions:
+    - name: needs-exclusion
+      expression: |
+        !has(object.spec.affinity) ||
+        !has(object.spec.affinity.nodeAffinity) ||
+        !has(object.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution) ||
+        !object.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms.all(term,
+          term.?matchExpressions.orValue([]).exists(e, e.key == "fraguinha.com/dedicated" && e.operator == "DoesNotExist"))
+  variables:
+    - name: requiredExprs
+      expression: |
+        [
+          {"key": dyn("fraguinha.com/dedicated"), "operator": dyn("DoesNotExist")}
+        ]
+    - name: requiredAffinity
+      expression: |
+        {"nodeSelectorTerms": [{"matchExpressions": variables.requiredExprs}]}
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: |
+          !has(object.spec.affinity) ? [
+            JSONPatch{
+              op: "add",
+              path: "/spec/affinity",
+              value: dyn({"nodeAffinity": {"requiredDuringSchedulingIgnoredDuringExecution": variables.requiredAffinity}})
+            }
+          ] :
+          !has(object.spec.affinity.nodeAffinity) ? [
+            JSONPatch{
+              op: "add",
+              path: "/spec/affinity/nodeAffinity",
+              value: dyn({"requiredDuringSchedulingIgnoredDuringExecution": variables.requiredAffinity})
+            }
+          ] :
+          !has(object.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution) ? [
+            JSONPatch{
+              op: "add",
+              path: "/spec/affinity/nodeAffinity/requiredDuringSchedulingIgnoredDuringExecution",
+              value: dyn(variables.requiredAffinity)
+            }
+          ] :
+          [
+            JSONPatch{
+              op: "replace",
+              path: "/spec/affinity/nodeAffinity/requiredDuringSchedulingIgnoredDuringExecution/nodeSelectorTerms",
+              value: dyn(object.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms.map(term,
+                has(term.matchFields) ?
+                  {
+                    "matchExpressions": dyn(term.?matchExpressions.orValue([]) + variables.requiredExprs.filter(req,
+                      !term.?matchExpressions.orValue([]).exists(e, e.key == req.key && e.operator == req.operator))),
+                    "matchFields": dyn(term.matchFields)
+                  } :
+                  {
+                    "matchExpressions": dyn(term.?matchExpressions.orValue([]) + variables.requiredExprs.filter(req,
+                      !term.?matchExpressions.orValue([]).exists(e, e.key == req.key && e.operator == req.operator)))
+                  }
+              ))
+            }
+          ]

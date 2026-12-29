@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: tern-fraguinha-public
+  namespace: kube-system
+  annotations:
+    external-dns.kubernetes.io/hostname: shell-fraguinha.fraguinha.com
+    external-dns.kubernetes.io/ttl: "300"
+spec:
+  type: LoadBalancer
+  loadBalancerClass: fraguinha.com/node-external-ip
+  allocateLoadBalancerNodePorts: false
+  ports:
+    - name: tern-fraguinha
+      port: 8376
+      targetPort: 8376
+      protocol: UDP
+  selector:
+    app.kubernetes.io/name: traefik
+    app.kubernetes.io/instance: traefik-kube-system
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tern-carolion-public
+  namespace: kube-system
+  annotations:
+    external-dns.kubernetes.io/hostname: shell-carolion.fraguinha.com
+    external-dns.kubernetes.io/ttl: "300"
+spec:
+  type: LoadBalancer
+  loadBalancerClass: fraguinha.com/node-external-ip
+  allocateLoadBalancerNodePorts: false
+  ports:
+    - name: tern-carolion
+      port: 8377
+      targetPort: 8377
+      protocol: UDP
+  selector:
+    app.kubernetes.io/name: traefik
+    app.kubernetes.io/instance: traefik-kube-system
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tern-steammachine-public
+  namespace: kube-system
+  annotations:
+    external-dns.kubernetes.io/hostname: steammachine.fraguinha.com
+    external-dns.kubernetes.io/ttl: "300"
+spec:
+  type: LoadBalancer
+  loadBalancerClass: fraguinha.com/node-external-ip
+  allocateLoadBalancerNodePorts: false
+  ports:
+    - name: tern-steammachine
+      port: 8378
+      targetPort: 8378
+      protocol: UDP
+  selector:
+    app.kubernetes.io/name: traefik
+    app.kubernetes.io/instance: traefik-kube-system

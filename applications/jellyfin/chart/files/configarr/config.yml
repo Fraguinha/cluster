@@ -1,0 +1,25 @@
+{{ include "chart.configarrMedia" . | indent 2 | trimPrefix "  " }}
+prowlarr:
+  prowlarr:
+    base_url: http://prowlarr:{{ .Values.arr.prowlarr.port }}
+    api_key: !env PROWLARR_API_KEY
+    indexers:
+      data:
+        {{- range $name, $definition := dict "LimeTorrents" "limetorrents" "The Pirate Bay" "thepiratebay" "YTS" "yts" }}
+        - name: {{ $name }}
+          definition: {{ $definition }}
+          enable: true
+          sync_profile: Standard
+          priority: 25
+        {{- end }}
+    applications:
+      data:
+        {{- range list "sonarr" "radarr" }}
+        - name: {{ title . }}
+          type: {{ title . }}
+          sync_level: fullSync
+          fields:
+            prowlarrUrl: http://prowlarr:{{ $.Values.arr.prowlarr.port }}
+            baseUrl: http://{{ . }}:{{ (index $.Values.arr .).port }}
+            apiKey: !env {{ upper . }}_API_KEY
+        {{- end }}

@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: tern-steammachine
+  namespace: kube-system
+  annotations:
+    node-ip-load-balancer.fraguinha.com/node-name: steammachine
+spec:
+  clusterIP: None
+  ports:
+    - name: tern-remote
+      port: 8376
+      targetPort: 8376
+      protocol: UDP
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRouteUDP
+metadata:
+  name: tern-steammachine
+  namespace: kube-system
+spec:
+  entryPoints:
+    - tern-steammachine
+  routes:
+    - services:
+        - name: tern-steammachine
+          port: 8376

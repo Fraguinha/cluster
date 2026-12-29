@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - authelia-source.yaml
+  - authelia-secrets.yaml
+  - database-secrets.yaml
+  - authelia-networkpolicy.yaml
+  - authelia-ingress.yaml
+  - authelia-tailscale-ingress.yaml
+  - authelia-helmrelease.yaml
+configMapGenerator:
+  - name: authelia-oidc-clients
+    namespace: authelia
+    files:
+      - config/oidc-clients.yaml
+    options:
+      disableNameSuffixHash: true

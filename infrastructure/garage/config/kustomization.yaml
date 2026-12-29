@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - key-importer-secret.yaml
+  - garage-keys-secrets.yaml
+  - import-keys-job.yaml
+configMapGenerator:
+  - name: import-key-scripts
+    namespace: garage
+    files:
+      - scripts/import-keys.py

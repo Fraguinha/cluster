@@ -1,0 +1,24 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: shell-amd64
+  namespace: flux-system
+spec:
+  releaseName: shell-amd64
+  valuesFrom:
+    - kind: ConfigMap
+      name: gha-runner-common
+    - kind: ConfigMap
+      name: gha-runner-amd64
+  values:
+    githubConfigUrl: https://github.com/Fraguinha/shell
+    template:
+      spec:
+        containers:
+          - name: runner
+            image: ghcr.io/actions/actions-runner:2.339.1
+            command: ["/home/runner/run.sh"]
+            resources:
+              requests:
+                cpu: 500m
+                memory: 1Gi

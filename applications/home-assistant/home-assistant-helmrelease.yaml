@@ -1,0 +1,33 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: home-assistant
+  namespace: flux-system
+spec:
+  interval: 10m
+  releaseName: home-assistant
+  targetNamespace: home-assistant
+  storageNamespace: home-assistant
+  serviceAccountName: helm-home-assistant
+  install:
+    remediation:
+      retries: 3
+    timeout: 30m
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+    timeout: 30m
+  chart:
+    spec:
+      chart: ./applications/home-assistant/chart
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+      reconcileStrategy: Revision
+  values:
+    timezone: ${CLUSTER_TIMEZONE}
+    ingress:
+      host: home-assistant.${TAILNET_DOMAIN}
+      annotations:
+        tailscale.com/proxy-class: home-assistant-flux

@@ -1,0 +1,72 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: garage-import-keys
+  namespace: garage
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: import-keys
+          image: python:3.15.2-alpine3.24
+          command:
+            - python3
+            - /scripts/import-keys.py
+          securityContext:
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: GARAGE_ADMIN_ENDPOINT
+              value: http://garage-admin.garage.svc.cluster.local:3903
+            - name: GARAGE_ADMIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: garage-key-importer
+                  key: GARAGE_ADMIN_TOKEN
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: a50passos-s3
+              mountPath: /secrets/a50passos
+              readOnly: true
+            - name: assistant-s3
+              mountPath: /secrets/assistant
+              readOnly: true
+            - name: bestcarprice-s3
+              mountPath: /secrets/bestcarprice
+              readOnly: true
+            - name: livinvicta-s3
+              mountPath: /secrets/livinvicta
+              readOnly: true
+      volumes:
+        - name: scripts
+          configMap:
+            name: import-key-scripts
+        - name: a50passos-s3
+          secret:
+            secretName: a50passos-s3
+        - name: assistant-s3
+          secret:
+            secretName: assistant-s3
+        - name: bestcarprice-s3
+          secret:
+            secretName: bestcarprice-s3
+        - name: livinvicta-s3
+          secret:
+            secretName: livinvicta-s3

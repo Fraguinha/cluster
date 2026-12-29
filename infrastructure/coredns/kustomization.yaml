@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - coredns-rbac.yaml
+  - coredns-service.yaml
+  - coredns-daemonset.yaml
+configMapGenerator:
+  - name: coredns-node
+    namespace: kube-system
+    files:
+      - files/Corefile
+    options:
+      disableNameSuffixHash: true
+  - name: coredns-custom
+    namespace: kube-system
+    files:
+      - files/fraguinha.server
+    options:
+      disableNameSuffixHash: true

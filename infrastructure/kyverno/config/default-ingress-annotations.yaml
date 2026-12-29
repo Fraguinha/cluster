@@ -1,0 +1,56 @@
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: default-ingress-annotations
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: IfNeeded
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: false
+    mutateExisting:
+      enabled: false
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        policy.fraguinha.com/defaults: enabled
+    resourceRules:
+      - apiGroups:
+          - networking.k8s.io
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - ingresses
+  variables:
+    - name: isTailscale
+      expression: 'object.spec.?ingressClassName.orValue("") == "tailscale"'
+    - name: isTraefikTls
+      expression: 'object.spec.?ingressClassName.orValue("") == "traefik" && has(object.spec.tls) && size(object.spec.tls) > 0'
+    - name: existing
+      expression: 'object.metadata.?annotations.orValue({})'
+    - name: needTtl
+      expression: '!variables.isTailscale && !("external-dns.kubernetes.io/ttl" in variables.existing)'
+    - name: needIssuer
+      expression: 'variables.isTraefikTls && !("cert-manager.io/cluster-issuer" in variables.existing)'
+    - name: needFunnel
+      expression: 'variables.isTailscale && !("tailscale.com/funnel" in variables.existing)'
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: |
+          (!has(object.metadata.annotations) && (variables.needTtl || variables.needIssuer || variables.needFunnel) ?
+            [JSONPatch{op: "add", path: "/metadata/annotations", value: {}}] : []) +
+          (variables.needTtl ?
+            [JSONPatch{op: "add", path: "/metadata/annotations/external-dns.kubernetes.io~1ttl", value: "300"}] : []) +
+          (variables.needIssuer ?
+            [JSONPatch{op: "add", path: "/metadata/annotations/cert-manager.io~1cluster-issuer", value: "letsencrypt"}] : []) +
+          (variables.needFunnel ?
+            [JSONPatch{op: "add", path: "/metadata/annotations/tailscale.com~1funnel", value: "false"}] : [])

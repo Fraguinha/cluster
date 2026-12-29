@@ -1,0 +1,48 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - actions-runner-secrets.yaml
+  - a50passos-amd64-helmrelease.yaml
+  - assistant-amd64-helmrelease.yaml
+  - assistant-arm64-helmrelease.yaml
+  - bestcarprice-amd64-helmrelease.yaml
+  - external-dns-ptisp-webhook-amd64-helmrelease.yaml
+  - external-dns-ptisp-webhook-arm64-helmrelease.yaml
+  - fraguinha-amd64-helmrelease.yaml
+  - livinvicta-amd64-helmrelease.yaml
+  - payments-amd64-helmrelease.yaml
+  - payments-arm64-helmrelease.yaml
+  - shell-amd64-helmrelease.yaml
+  - shell-arm64-helmrelease.yaml
+configMapGenerator:
+  - name: gha-runner-common
+    namespace: flux-system
+    files:
+      - values.yaml=values-common.yaml
+    options:
+      disableNameSuffixHash: true
+  - name: gha-runner-amd64
+    namespace: flux-system
+    files:
+      - values.yaml=values-amd64.yaml
+    options:
+      disableNameSuffixHash: true
+  - name: gha-runner-arm64
+    namespace: flux-system
+    files:
+      - values.yaml=values-arm64.yaml
+    options:
+      disableNameSuffixHash: true
+patches:
+  - path: helmrelease-defaults-patch.yaml
+    target:
+      group: helm.toolkit.fluxcd.io
+      version: v2
+      kind: HelmRelease
+      name: ".*-(amd64|arm64)"
+  - path: dind-mtu-patch.yaml
+    target:
+      group: helm.toolkit.fluxcd.io
+      version: v2
+      kind: HelmRelease
+      name: ".*-(amd64|arm64)"

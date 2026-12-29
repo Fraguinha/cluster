@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-vars
+  namespace: flux-system
+data:
+  CLUSTER_DOMAIN: fraguinha.com
+  TAILNET_DOMAIN: tail9a2f1c.ts.net
+  CLUSTER_TIMEZONE: Europe/Lisbon

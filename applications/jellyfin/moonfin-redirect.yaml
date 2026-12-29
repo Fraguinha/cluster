@@ -1,0 +1,11 @@
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: moonfin-root
+  namespace: jellyfin
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
+spec:
+  redirectRegex:
+    regex: ^https?://([^/]+)/?$
+    replacement: https://${1}/Moonfin/Web/

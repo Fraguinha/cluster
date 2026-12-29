@@ -1,0 +1,15 @@
+githubConfigSecret: actions-runner-secrets
+minRunners: 0
+maxRunners: 3
+containerMode:
+  type: dind
+template:
+  spec:
+    containers:
+      - name: runner
+        image: ghcr.io/actions/actions-runner:2.339.1
+        command: ["/home/runner/run.sh"]
+        resources:
+          requests:
+            cpu: 250m
+            memory: 512Mi

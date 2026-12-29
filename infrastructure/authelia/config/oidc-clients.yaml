@@ -1,0 +1,149 @@
+identity_providers:
+  oidc:
+    clients:
+      - client_id: a50passos
+        client_name: A 50 Passos
+        client_secret: '$pbkdf2-sha512$310000$bYdW4KsgevaABGBIOfI9bg$2ovq6YfrXwTRdMOKgY8IhaKvX4GTl.ORRzfXwmnO7jsJmYzmx3TpZelFfsVab.toVl4b.xhf0XiwHhCTUfDVMA'
+        public: false
+        authorization_policy: a50passos
+        consent_mode: implicit
+        require_pkce: true
+        pkce_challenge_method: S256
+        redirect_uris:
+          - https://a50passos.com/api/auth/callback
+          - https://www.a50passos.com/api/auth/callback
+          - https://a50passos.pt/api/auth/callback
+          - https://www.a50passos.pt/api/auth/callback
+        post_logout_redirect_uris:
+          - https://a50passos.com/
+          - https://www.a50passos.com/
+          - https://a50passos.pt/
+          - https://www.a50passos.pt/
+          - https://a50passos.com/login
+          - https://www.a50passos.com/login
+          - https://a50passos.pt/login
+          - https://www.a50passos.pt/login
+        scopes:
+          - openid
+          - profile
+          - email
+          - groups
+        response_types:
+          - code
+        grant_types:
+          - authorization_code
+        token_endpoint_auth_method: client_secret_basic
+        access_token_signed_response_alg: none
+        userinfo_signed_response_alg: none
+      - client_id: bestcarprice
+        client_name: Best Car Price
+        client_secret: '$pbkdf2-sha512$310000$Vi0FpCxa6mOPZCsLJ8hBZA$IV0Qwe4MIqybRQXAh1xh2Xo8A4lGIbCWpkQngs1a5WS1gCV/s/xWdqDgTP2v65qWkizEiBySO8BkfPhx/AKF9A'
+        public: false
+        authorization_policy: bestcarprice
+        consent_mode: implicit
+        require_pkce: true
+        pkce_challenge_method: S256
+        redirect_uris:
+          - https://bestcarprice.pt/api/auth/callback
+          - https://www.bestcarprice.pt/api/auth/callback
+        post_logout_redirect_uris:
+          - https://bestcarprice.pt/
+          - https://www.bestcarprice.pt/
+          - https://bestcarprice.pt/login
+          - https://www.bestcarprice.pt/login
+        scopes:
+          - openid
+          - profile
+          - email
+          - groups
+        response_types:
+          - code
+        grant_types:
+          - authorization_code
+        token_endpoint_auth_method: client_secret_basic
+        access_token_signed_response_alg: none
+        userinfo_signed_response_alg: none
+      - client_id: livinvicta
+        client_name: LivInvicta
+        client_secret: '$pbkdf2-sha512$310000$YlknWHdmViC3IRIZ7fciGA$M1IXEGUYvyZJ6xk5f88zTXl34PwTKhtXzB2ghpOfU6NUc8ZkU6T7hrtyValzye8vHpxdaJ3MoHS./s.7RalCBQ'
+        public: false
+        authorization_policy: livinvicta
+        consent_mode: implicit
+        require_pkce: true
+        pkce_challenge_method: S256
+        redirect_uris:
+          - https://livinvicta.com/api/auth/callback
+          - https://www.livinvicta.com/api/auth/callback
+          - https://livinvicta.pt/api/auth/callback
+          - https://www.livinvicta.pt/api/auth/callback
+        post_logout_redirect_uris:
+          - https://livinvicta.com/
+          - https://www.livinvicta.com/
+          - https://livinvicta.pt/
+          - https://www.livinvicta.pt/
+          - https://livinvicta.com/login
+          - https://www.livinvicta.com/login
+          - https://livinvicta.pt/login
+          - https://www.livinvicta.pt/login
+        scopes:
+          - openid
+          - profile
+          - email
+          - groups
+        response_types:
+          - code
+        grant_types:
+          - authorization_code
+        token_endpoint_auth_method: client_secret_basic
+        access_token_signed_response_alg: none
+        userinfo_signed_response_alg: none
+      - client_id: payments
+        client_name: A 50 Passos Payments
+        client_secret: '$pbkdf2-sha512$310000$LjyEe4/THTpp7KISgNStKA$mQyk7H8pU527O2oj3zUfemEjAd2s2iEL/Mzsk0BNZLsMRAurLHXnn2llXAg.IPdcoQaFBR7ondKLG0EujBbvGQ'
+        public: false
+        authorization_policy: payments
+        consent_mode: implicit
+        require_pkce: true
+        pkce_challenge_method: S256
+        redirect_uris:
+          - https://payments.a50passos.com/login/oauth2/code/authelia
+        post_logout_redirect_uris:
+          - https://payments.a50passos.com/login?logout
+          - https://payments.a50passos.com/login
+        scopes:
+          - openid
+          - profile
+          - email
+          - groups
+        response_types:
+          - code
+        grant_types:
+          - authorization_code
+        token_endpoint_auth_method: client_secret_basic
+        access_token_signed_response_alg: none
+        userinfo_signed_response_alg: none
+      - client_id: payments-testing
+        client_name: A 50 Passos Payments (Testing)
+        client_secret: '$pbkdf2-sha512$310000$AueDQXJNqtxolA6yQxkS2Q$1diWlW0kNcrgNxu.ttOo7fTPH1Kd3xuN82oL2uJXsDrc8e3gGHGRCqjEiuaTWvDe9Ex/3nZ3iaZ2rN950uex6w'
+        public: false
+        authorization_policy: payments-testing
+        consent_mode: implicit
+        require_pkce: true
+        pkce_challenge_method: S256
+        redirect_uris:
+          - https://payments-testing.a50passos.com/login/oauth2/code/authelia
+        post_logout_redirect_uris:
+          - https://payments-testing.a50passos.com/login?logout
+          - https://payments-testing.a50passos.com/login
+        scopes:
+          - openid
+          - profile
+          - email
+          - groups
+        response_types:
+          - code
+        grant_types:
+          - authorization_code
+        token_endpoint_auth_method: client_secret_basic
+        access_token_signed_response_alg: none
+        userinfo_signed_response_alg: none

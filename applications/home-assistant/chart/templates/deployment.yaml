@@ -1,0 +1,183 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "chart.name" . }}
+  labels:
+    {{- include "chart.labels" . | nindent 4 }}
+  {{- with .Values.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "chart.selectorLabels" . | nindent 6 }}
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/scripts: {{ include (print $.Template.BasePath "/scripts-configmap.yaml") . | sha256sum }}
+      labels:
+        {{- include "chart.selectorLabels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      hostNetwork: {{ .Values.hostNetwork }}
+      dnsPolicy: {{ if .Values.hostNetwork }}ClusterFirstWithHostNet{{ else }}ClusterFirst{{ end }}
+      initContainers:
+        {{- if .Values.network.adapters }}
+        - name: configure-network
+          image: python:3.15.2-alpine3.24
+          command: ["python3", "/run/scripts/configure-network.py"]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: scripts
+              mountPath: /run/scripts
+              readOnly: true
+        {{- end }}
+        {{- if .Values.bluetooth.enabled }}
+        - name: enable-bluetooth
+          image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python3", "/run/scripts/enable-bluetooth.py"]
+          volumeMounts:
+            - name: scripts
+              mountPath: /run/scripts
+              readOnly: true
+          securityContext:
+            capabilities:
+              add:
+                - NET_ADMIN
+        {{- end }}
+        {{- if .Values.matter.enabled }}
+        - name: prepare-matter-data
+          image: python:3.15.2-alpine3.24
+          command: ["python3", "/run/scripts/prepare-matter-data.py"]
+          volumeMounts:
+            - name: matter-data
+              mountPath: /data
+            - name: scripts
+              mountPath: /run/scripts
+              readOnly: true
+        {{- end }}
+      containers:
+        - name: {{ include "chart.name" . }}
+          image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          env:
+            - name: TZ
+              value: {{ .Values.timezone | quote }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.port }}
+              protocol: TCP
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: config-file
+              mountPath: /config/configuration.yaml
+              subPath: configuration.yaml
+            - name: dbus
+              mountPath: /run/dbus
+              readOnly: true
+          securityContext:
+            appArmorProfile:
+              type: Unconfined
+            capabilities:
+              add:
+                - NET_ADMIN
+                - NET_RAW
+                - SYS_ADMIN
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 20
+        {{- if .Values.matter.enabled }}
+        - name: matter-server
+          image: {{ .Values.matter.image.repository }}:{{ .Values.matter.image.tag }}
+          imagePullPolicy: {{ .Values.matter.image.pullPolicy }}
+          resources:
+            {{- toYaml .Values.matter.resources | nindent 12 }}
+          args:
+            - --storage-path
+            - /data
+            - --bluetooth-adapter
+            - "0"
+          env:
+            - name: TZ
+              value: {{ .Values.timezone | quote }}
+            - name: PRODUCTION_MODE
+              value: "true"
+            - name: NOBLE_BINDINGS
+              value: "dbus"
+          ports:
+            - name: matter-ws
+              containerPort: 5580
+              protocol: TCP
+          volumeMounts:
+            - name: matter-data
+              mountPath: /data
+            - name: dbus
+              mountPath: /run/dbus
+              readOnly: true
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            appArmorProfile:
+              type: Unconfined
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            tcpSocket:
+              port: matter-ws
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: matter-ws
+            periodSeconds: 30
+        {{- end }}
+      priorityClassName: {{ .Values.priorityClassName }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: {{ include "chart.name" . }}-config
+        - name: config-file
+          configMap:
+            name: {{ include "chart.name" . }}-config
+        - name: scripts
+          configMap:
+            name: {{ include "chart.name" . }}-scripts
+        - name: dbus
+          hostPath:
+            path: /run/dbus
+            type: Directory
+        {{- if .Values.matter.enabled }}
+        - name: matter-data
+          persistentVolumeClaim:
+            claimName: {{ include "chart.name" . }}-matter
+        {{- end }}

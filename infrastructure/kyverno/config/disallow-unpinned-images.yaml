@@ -1,0 +1,35 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-unpinned-images
+spec:
+  validationActions:
+    - Deny
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+        resources:
+          - pods
+  matchConditions:
+    - name: not-kube-system
+      expression: 'object.metadata.namespace != "kube-system"'
+  validations:
+    - message: "third-party images must use an explicit pinned tag or digest"
+      expression: |
+        (object.spec.containers + object.spec.?initContainers.orValue([])).all(c,
+          c.image.startsWith("fraguinha/") ||
+          c.image.startsWith("docker.io/fraguinha/") ||
+          c.image.contains("@sha256:") ||
+          (c.image.split("/")[size(c.image.split("/")) - 1].contains(":") &&
+            !c.image.endsWith(":latest") &&
+            !c.image.endsWith(":stable")))

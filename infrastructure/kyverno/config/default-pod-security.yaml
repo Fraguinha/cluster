@@ -1,0 +1,87 @@
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: default-pod-security
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: IfNeeded
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: false
+    mutateExisting:
+      enabled: false
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        policy.fraguinha.com/defaults: enabled
+    resourceRules:
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+        resources:
+          - pods
+  matchConditions:
+    - name: not-longhorn
+      expression: 'object.metadata.namespace != "longhorn-system"'
+  variables:
+    - name: usesDefaultSA
+      expression: '!has(object.spec.serviceAccountName) || object.spec.serviceAccountName == "" || object.spec.serviceAccountName == "default"'
+    - name: needsUnconfined
+      expression: |
+        object.spec.containers.exists(c,
+          c.?securityContext.?appArmorProfile.?type.orValue("") == "Unconfined" ||
+          c.?securityContext.?privileged.orValue(false) ||
+          "SYS_ADMIN" in c.?securityContext.?capabilities.?add.orValue([])) ||
+        object.spec.?initContainers.orValue([]).exists(c,
+          c.?securityContext.?appArmorProfile.?type.orValue("") == "Unconfined" ||
+          c.?securityContext.?privileged.orValue(false) ||
+          "SYS_ADMIN" in c.?securityContext.?capabilities.?add.orValue([]))
+    - name: missingSeccomp
+      expression: '!has(object.spec.securityContext) || !has(object.spec.securityContext.seccompProfile)'
+    - name: unprivilegedContainers
+      expression: 'object.spec.containers.filter(c, !c.?securityContext.?privileged.orValue(false))'
+    - name: unprivilegedInitContainers
+      expression: 'object.spec.?initContainers.orValue([]).filter(c, !c.?securityContext.?privileged.orValue(false))'
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: |
+          Object{
+            spec: Object.spec{
+              enableServiceLinks: object.spec.?enableServiceLinks.orValue(false),
+              ?automountServiceAccountToken: variables.usesDefaultSA ?
+                optional.of(object.spec.?automountServiceAccountToken.orValue(false)) : optional.none(),
+              ?securityContext: !variables.needsUnconfined && variables.missingSeccomp ?
+                optional.of(Object.spec.securityContext{
+                  seccompProfile: Object.spec.securityContext.seccompProfile{
+                    type: "RuntimeDefault"
+                  }
+                }) : optional.none(),
+              ?containers: size(variables.unprivilegedContainers) > 0 ?
+                optional.of(variables.unprivilegedContainers.map(container,
+                  Object.spec.containers{
+                    name: container.name,
+                    securityContext: Object.spec.containers.securityContext{
+                      allowPrivilegeEscalation: container.?securityContext.?allowPrivilegeEscalation.orValue(false)
+                    }
+                  }
+                )) : optional.none(),
+              ?initContainers: size(variables.unprivilegedInitContainers) > 0 ?
+                optional.of(variables.unprivilegedInitContainers.map(container,
+                  Object.spec.initContainers{
+                    name: container.name,
+                    securityContext: Object.spec.initContainers.securityContext{
+                      allowPrivilegeEscalation: container.?securityContext.?allowPrivilegeEscalation.orValue(false)
+                    }
+                  }
+                )) : optional.none()
+            }
+          }

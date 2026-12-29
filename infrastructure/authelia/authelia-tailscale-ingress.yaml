@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: authelia-tailscale-ingress
+  namespace: authelia
+spec:
+  ingressClassName: tailscale
+  rules:
+    - host: auth.${TAILNET_DOMAIN}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: authelia
+                port:
+                  number: 9091
+  tls:
+    - hosts:
+        - auth.${TAILNET_DOMAIN}

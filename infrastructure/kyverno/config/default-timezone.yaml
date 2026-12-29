@@ -1,0 +1,67 @@
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: default-timezone
+spec:
+  failurePolicy: Fail
+  reinvocationPolicy: IfNeeded
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: false
+    mutateExisting:
+      enabled: false
+  autogen:
+    podControllers:
+      controllers: []
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        policy.fraguinha.com/defaults: enabled
+    resourceRules:
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+        resources:
+          - pods
+  variables:
+    - name: missingTzContainers
+      expression: 'object.spec.containers.filter(c, !c.?env.orValue([]).exists(e, e.name == "TZ"))'
+    - name: missingTzInitContainers
+      expression: 'object.spec.?initContainers.orValue([]).filter(c, !c.?env.orValue([]).exists(e, e.name == "TZ"))'
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: |
+          Object{
+            spec: Object.spec{
+              ?containers: size(variables.missingTzContainers) > 0 ?
+                optional.of(variables.missingTzContainers.map(container,
+                  Object.spec.containers{
+                    name: container.name,
+                    env: [
+                      Object.spec.containers.env{
+                        name: "TZ",
+                        value: "${CLUSTER_TIMEZONE}"
+                      }
+                    ]
+                  }
+                )) : optional.none(),
+              ?initContainers: size(variables.missingTzInitContainers) > 0 ?
+                optional.of(variables.missingTzInitContainers.map(container,
+                  Object.spec.initContainers{
+                    name: container.name,
+                    env: [
+                      Object.spec.initContainers.env{
+                        name: "TZ",
+                        value: "${CLUSTER_TIMEZONE}"
+                      }
+                    ]
+                  }
+                )) : optional.none()
+            }
+          }

@@ -1,0 +1,45 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-privileged-and-hostnetwork
+spec:
+  validationActions:
+    - Deny
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups:
+          - ""
+        apiVersions:
+          - v1
+        operations:
+          - CREATE
+          - UPDATE
+        resources:
+          - pods
+  matchConditions:
+    - name: not-allowlisted-namespace
+      expression: |
+        !(object.metadata.namespace in [
+          "actions-runner",
+          "home-assistant",
+          "jellyfin",
+          "kube-system",
+          "kured",
+          "longhorn-system",
+          "port-forward",
+          "shell",
+          "system-upgrade",
+          "tailscale"
+        ])
+  validations:
+    - message: "hostNetwork is not allowed in this namespace"
+      expression: "!object.spec.?hostNetwork.orValue(false)"
+    - message: "privileged containers are not allowed in this namespace"
+      expression: |
+        object.spec.containers.all(c, !c.?securityContext.?privileged.orValue(false)) &&
+        object.spec.?initContainers.orValue([]).all(c, !c.?securityContext.?privileged.orValue(false))

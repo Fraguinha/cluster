@@ -1,0 +1,10 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-cert-manager
+  namespace: flux-system
+spec:
+  timeout: 30m
+  path: ./infrastructure/cert-manager
+  dependsOn:
+    - name: infra-kyverno-config

@@ -1,0 +1,19 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: app-jellyfin
+  namespace: flux-system
+spec:
+  path: ./applications/jellyfin
+  dependsOn:
+    - name: infra-cert-manager-config
+    - name: infra-external-dns
+    - name: infra-kyverno-config
+    - name: infra-longhorn-config
+    - name: infra-onepassword-config
+    - name: infra-tailscale
+    - name: infra-traefik
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

@@ -1,0 +1,29 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: payments-amd64
+  namespace: flux-system
+spec:
+  releaseName: payments-amd64
+  valuesFrom:
+    - kind: ConfigMap
+      name: gha-runner-common
+    - kind: ConfigMap
+      name: gha-runner-amd64
+  values:
+    githubConfigUrl: https://github.com/Fraguinha/payments
+    maxRunners: 2
+    template:
+      spec:
+        containers:
+          - name: runner
+            image: ghcr.io/actions/actions-runner:2.339.1
+            command: ["/home/runner/run.sh"]
+            securityContext:
+              allowPrivilegeEscalation: true
+            resources:
+              requests:
+                cpu: 500m
+                memory: 1Gi
+              limits:
+                memory: 6Gi

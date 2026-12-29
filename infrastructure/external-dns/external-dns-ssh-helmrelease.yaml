@@ -1,0 +1,24 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: external-dns-ssh
+  namespace: flux-system
+spec:
+  releaseName: external-dns-ssh
+  valuesFrom:
+    - kind: ConfigMap
+      name: external-dns-common
+  values:
+    extraArgs:
+      - --webhook-provider-url=http://127.0.0.1:8888/
+      - --webhook-provider-read-timeout=30s
+      - --webhook-provider-write-timeout=30s
+      - --txt-prefix=_edns.
+      - --exclude-target-net=100.64.0.0/10
+      - --no-exclude-unschedulable
+    labelFilter: fraguinha.com/ssh-hostname
+    fqdnTemplates:
+      - '{{ index .Labels "fraguinha.com/ssh-hostname" }}'
+    sources:
+      - node
+    txtOwnerId: cluster-ssh

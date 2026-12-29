@@ -1,0 +1,242 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: authelia
+  namespace: flux-system
+spec:
+  interval: 10m
+  releaseName: authelia
+  targetNamespace: authelia
+  storageNamespace: authelia
+  serviceAccountName: helm-infrastructure
+  install:
+    remediation:
+      retries: 3
+    timeout: 30m
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+    timeout: 30m
+  chart:
+    spec:
+      chart: authelia
+      version: "0.11.x"
+      sourceRef:
+        kind: HelmRepository
+        name: authelia
+      reconcileStrategy: ChartVersion
+  values:
+    nameOverride: authelia
+    image:
+      registry: ghcr.io
+      repository: authelia/authelia
+      tag: sha256:9eec5d4564aacd6d18d36af747fc34832ac8442d55d4901b49fad48d6a251029
+    service:
+      port: 9091
+    pod:
+      kind: Deployment
+      replicas: 1
+      enableServiceLinks: false
+      securityContext:
+        pod:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          fsGroup: 1000
+          seccompProfile:
+            type: RuntimeDefault
+        container:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+      extraVolumes:
+        - name: tmp
+          emptyDir: {}
+        - name: oidc-clients
+          configMap:
+            name: authelia-oidc-clients
+      extraVolumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: oidc-clients
+          mountPath: /configuration-extra
+          readOnly: true
+      env:
+        - name: AUTHELIA_SESSION_SECRET_FILE
+          value: /secrets/auth-secrets/session.encryption.key
+        - name: AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE
+          value: /secrets/auth-secrets/storage.encryption.key
+        - name: AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE
+          value: /secrets/auth-secrets/identity_validation.reset_password.jwt.hmac.key
+        - name: AUTHELIA_STORAGE_POSTGRES_PASSWORD_FILE
+          value: /secrets/auth-database/storage.postgres.password.txt
+        - name: AUTHELIA_IDENTITY_PROVIDERS_OIDC_HMAC_SECRET_FILE
+          value: /secrets/auth-secrets/identity_providers.oidc.hmac.key
+    secret:
+      disabled: true
+      mountPath: /secrets
+      additionalSecrets:
+        auth-secrets:
+          items:
+            - key: SESSION_ENCRYPTION_KEY
+              path: session.encryption.key
+            - key: STORAGE_ENCRYPTION_KEY
+              path: storage.encryption.key
+            - key: JWT_SECRET
+              path: identity_validation.reset_password.jwt.hmac.key
+            - key: USERS_DATABASE_YML
+              path: users_database.yml
+            - key: OIDC_HMAC_SECRET
+              path: identity_providers.oidc.hmac.key
+            - key: OIDC_JWKS_RS256_KEY
+              path: oidc.jwk.RS256.pem
+        auth-database:
+          items:
+            - key: password
+              path: storage.postgres.password.txt
+    configMap:
+      extraConfigs:
+        - /configuration-extra/oidc-clients.yaml
+      theme: auto
+      log:
+        level: info
+      server:
+        port: 9091
+        endpoints:
+          authz:
+            forward-auth:
+              implementation: ForwardAuth
+              authn_strategies:
+                - name: CookieSession
+      identity_validation:
+        reset_password:
+          secret:
+            secret_name: auth-secrets
+      authentication_backend:
+        password_reset:
+          disable: true
+        file:
+          enabled: true
+          path: /secrets/auth-secrets/users_database.yml
+          watch: true
+          search:
+            email: true
+            case_insensitive: true
+          password:
+            algorithm: argon2
+            argon2:
+              variant: argon2id
+              iterations: 3
+              memory: 65536
+              parallelism: 4
+              key_length: 32
+              salt_length: 16
+      access_control:
+        default_policy: deny
+        rules:
+          - domain:
+              - assistant.${CLUSTER_DOMAIN}
+              - assistant.${TAILNET_DOMAIN}
+            subject:
+              - group:admins
+              - group:assistant
+            policy: one_factor
+          - domain:
+              - shell.${CLUSTER_DOMAIN}
+              - shell.${TAILNET_DOMAIN}
+            subject:
+              - group:admins
+              - group:shell
+            policy: one_factor
+      identity_providers:
+        oidc:
+          enabled: true
+          hmac_secret:
+            secret_name: auth-secrets
+          jwks:
+            - key_id: rs256-primary
+              algorithm: RS256
+              use: sig
+              key:
+                path: /secrets/auth-secrets/oidc.jwk.RS256.pem
+          authorization_policies:
+            a50passos:
+              default_policy: deny
+              rules:
+                - policy: one_factor
+                  subject:
+                    - group:admins
+                    - group:a50passos
+            bestcarprice:
+              default_policy: deny
+              rules:
+                - policy: one_factor
+                  subject:
+                    - group:admins
+                    - group:bestcarprice
+            livinvicta:
+              default_policy: deny
+              rules:
+                - policy: one_factor
+                  subject:
+                    - group:admins
+                    - group:livinvicta
+            payments:
+              default_policy: deny
+              rules:
+                - policy: one_factor
+                  subject:
+                    - group:admins
+                    - group:a50passos
+            payments-testing:
+              default_policy: deny
+              rules:
+                - policy: one_factor
+                  subject:
+                    - group:admins
+                    - group:a50passos
+                    - group:payments-viewer
+      session:
+        name: authelia_session
+        same_site: lax
+        expiration: 1 week
+        inactivity: 1 day
+        remember_me: 1 month
+        encryption_key:
+          secret_name: auth-secrets
+        cookies:
+          - domain: ${CLUSTER_DOMAIN}
+            subdomain: auth
+          - domain: ${TAILNET_DOMAIN}
+            subdomain: auth
+      regulation:
+        modes:
+          - user
+          - ip
+        max_retries: 5
+        find_time: 15 minutes
+        ban_time: 15 minutes
+      storage:
+        encryption_key:
+          secret_name: auth-secrets
+        postgres:
+          enabled: true
+          address: tcp://postgres-rw.cnpg-system.svc.cluster.local:5432
+          database: auth
+          username: auth
+          password:
+            secret_name: auth-database
+      notifier:
+        disable_startup_check: false
+        filesystem:
+          enabled: true
+          filename: /tmp/notification.txt

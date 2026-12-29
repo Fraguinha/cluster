@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - port-forward-rbac.yaml
+  - port-forward-daemonset.yaml
+configMapGenerator:
+  - name: port-forward-scripts
+    namespace: port-forward
+    files:
+      - scripts/port_forward.py

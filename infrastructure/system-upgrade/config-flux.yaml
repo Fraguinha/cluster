@@ -1,0 +1,14 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-system-upgrade-config
+  namespace: flux-system
+spec:
+  timeout: 10m
+  path: ./infrastructure/system-upgrade/config
+  dependsOn:
+    - name: infra-system-upgrade
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

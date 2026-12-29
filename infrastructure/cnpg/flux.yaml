@@ -1,0 +1,11 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-cnpg
+  namespace: flux-system
+spec:
+  timeout: 30m
+  path: ./infrastructure/cnpg
+  dependsOn:
+    - name: infra-cert-manager
+    - name: infra-kyverno-config

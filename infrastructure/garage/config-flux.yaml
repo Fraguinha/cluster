@@ -1,0 +1,11 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infra-garage-config
+  namespace: flux-system
+spec:
+  timeout: 10m
+  path: ./infrastructure/garage/config
+  dependsOn:
+    - name: infra-garage
+    - name: infra-onepassword

@@ -1,0 +1,20 @@
+podSecurityContext:
+  runAsNonRoot: true
+  fsGroup: 1000
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
+provider:
+  name: webhook
+  webhook:
+    image:
+      repository: fraguinha/external-dns-ptisp-webhook
+      tag: latest
+logLevel: info
+policy: sync

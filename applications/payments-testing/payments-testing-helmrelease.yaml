@@ -1,0 +1,78 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: payments-testing
+  namespace: flux-system
+spec:
+  interval: 10m
+  releaseName: payments-testing
+  targetNamespace: payments-testing
+  storageNamespace: payments-testing
+  serviceAccountName: helm-payments-testing
+  install:
+    remediation:
+      retries: 3
+    timeout: 30m
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+    timeout: 30m
+  chart:
+    spec:
+      chart: ./chart
+      sourceRef:
+        kind: GitRepository
+        name: payments-testing-git
+      reconcileStrategy: Revision
+  values:
+    env:
+      - name: APP_BASE_URL
+        value: https://payments-testing.a50passos.com
+      - name: MANAGEMENT_ENDPOINTS
+        value: health,billing,reconciliation,invoice,notice
+      - name: MAIL_HOST
+        value: mailpit
+      - name: MAIL_PORT
+        value: "1025"
+      - name: MAIL_SMTP_AUTH
+        value: "false"
+      - name: MAIL_SMTP_STARTTLS
+        value: "false"
+      - name: MAIL_FROM
+        value: pagamentos@a50passos.com
+      - name: MONGODB_URI
+        valueFrom:
+          secretKeyRef:
+            name: payments-testing-secrets
+            key: MONGODB_URI
+      - name: MOLLIE_API_KEY
+        valueFrom:
+          secretKeyRef:
+            name: payments-testing-secrets
+            key: MOLLIE_API_KEY
+      - name: WEBHOOK_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: payments-testing-secrets
+            key: WEBHOOK_SECRET
+      - name: OIDC_ISSUER
+        value: https://auth.fraguinha.com
+      - name: OIDC_INTERNAL_URL
+        value: http://authelia.authelia.svc.cluster.local:9091
+      - name: OIDC_CLIENT_ID
+        value: payments-testing
+      - name: OIDC_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: payments-testing-secrets
+            key: OIDC_CLIENT_SECRET
+      - name: OIDC_ADMIN_GROUPS
+        value: admins,a50passos
+      - name: OIDC_VIEWER_GROUPS
+        value: payments-viewer
+    ingress:
+      hosts:
+        - payments-testing.a50passos.com
+      tls:
+        secretName: payments-testing-tls-secret

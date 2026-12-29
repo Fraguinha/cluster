@@ -1,0 +1,50 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - helm-reconciler.yaml
+  - llm-helmrelease.yaml
+  - embedding-helmrelease.yaml
+  - judge-helmrelease.yaml
+  - whisper-helmrelease.yaml
+  - llm-networkpolicy.yaml
+  - judge.yaml
+patches:
+  - target:
+      group: helm.toolkit.fluxcd.io
+      version: v2
+      kind: HelmRelease
+    patch: |-
+      apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      metadata:
+        name: not-used
+      spec:
+        interval: 10m
+        targetNamespace: llm
+        storageNamespace: llm
+        serviceAccountName: helm-llm
+        install:
+          remediation:
+            retries: 3
+          timeout: 30m
+        upgrade:
+          cleanupOnFail: true
+          remediation:
+            retries: 3
+          timeout: 30m
+        chart:
+          spec:
+            chart: ./applications/llm/chart
+            sourceRef:
+              kind: GitRepository
+              name: flux-system
+            reconcileStrategy: Revision
+        values:
+          nodeSelector:
+            fraguinha.com/dedicated: llm
+          tolerations:
+            - key: fraguinha.com/dedicated
+              operator: Equal
+              value: llm
+              effect: NoSchedule
